@@ -10,6 +10,7 @@ from autods_principal.rules import PrincipalError
 
 class DealerMakeAppointment(Document):
 	def validate(self):
+		from autods_principal.dealer_network.lookup import appointment_duplicate
 		from autods_principal.rules import evaluate_appointment
 
 		try:
@@ -20,12 +21,7 @@ class DealerMakeAppointment(Document):
 				make_found=bool(self.make) and bool(frappe.db.exists("Make", self.make)),
 				start_date=self.start_date,
 				end_date=self.end_date,
+				duplicate=appointment_duplicate(self.dealer, self.make, self.name, self.is_new()),
 			)
 		except PrincipalError as exc:
 			frappe.throw(_(str(exc)))
-		existing = frappe.db.exists(
-			"Dealer Make Appointment",
-			{"dealer": self.dealer, "make": self.make, "name": ["!=", self.name]},
-		)
-		if existing:
-			frappe.throw(_("This dealer is already appointed for that make."))

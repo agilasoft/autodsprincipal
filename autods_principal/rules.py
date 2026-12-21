@@ -77,7 +77,9 @@ def require_active_dealer(status):
 		raise PrincipalError("A Suspended or Ended dealer cannot receive a new fact.")
 
 
-def evaluate_appointment(*, dealer, dealer_found, make, make_found, start_date, end_date):
+def evaluate_appointment(
+	*, dealer, dealer_found, make, make_found, start_date, end_date, duplicate=False
+):
 	if not clean(dealer):
 		raise PrincipalError("Dealer is required.")
 	if not dealer_found:
@@ -90,6 +92,22 @@ def evaluate_appointment(*, dealer, dealer_found, make, make_found, start_date, 
 	end = _as_date(end_date, "End date")
 	if start and end and end < start:
 		raise PrincipalError("End date cannot be before start date.")
+	if duplicate:
+		raise PrincipalError("This dealer is already appointed for that make.")
+
+
+def appointment_is_duplicate(*, existing_name, current_name, is_new):
+	"""A new row is a duplicate when that dealer and make already have a name.
+
+	Naming runs before validate, so a new appointment already carries the same
+	name as the existing row. Comparing names alone misses that duplicate.
+	"""
+	existing = clean(existing_name)
+	if not existing:
+		return False
+	if is_new:
+		return True
+	return existing != clean(current_name)
 
 
 def appointment_covers(start_date, end_date, on_date):

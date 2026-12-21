@@ -7,6 +7,8 @@ from datetime import date
 from autods_principal.rules import (
 	PrincipalError,
 	appointment_covers,
+	appointment_is_duplicate,
+	evaluate_appointment,
 	evaluate_claim,
 	evaluate_dealer,
 	evaluate_delivery,
@@ -140,6 +142,37 @@ class TestRules(unittest.TestCase):
 	def test_appointment_window(self):
 		self.assertTrue(appointment_covers(None, None, date(2026, 2, 1)))
 		self.assertFalse(appointment_covers("2026-03-01", None, "2026-02-01"))
+
+	def test_duplicate_appointment_after_naming(self):
+		# A new row already has the same name as the existing appointment.
+		self.assertTrue(
+			appointment_is_duplicate(
+				existing_name="DMA-D1-TOY",
+				current_name="DMA-D1-TOY",
+				is_new=True,
+			)
+		)
+		self.assertFalse(
+			appointment_is_duplicate(
+				existing_name="DMA-D1-TOY",
+				current_name="DMA-D1-TOY",
+				is_new=False,
+			)
+		)
+		self.assertFalse(
+			appointment_is_duplicate(existing_name=None, current_name="DMA-D1-TOY", is_new=True)
+		)
+		with self.assertRaises(PrincipalError) as raised:
+			evaluate_appointment(
+				dealer="D1",
+				dealer_found=True,
+				make="TOY",
+				make_found=True,
+				start_date="2026-01-01",
+				end_date=None,
+				duplicate=True,
+			)
+		self.assertEqual(str(raised.exception), "This dealer is already appointed for that make.")
 
 
 if __name__ == "__main__":

@@ -5,13 +5,28 @@
 
 import frappe
 
-from autods_principal.rules import appointment_covers
+from autods_principal.rules import appointment_covers, appointment_is_duplicate
 
 
 def dealer_row(name):
 	if not name or not frappe.db.exists("Network Dealer", name):
 		return None
 	return frappe.get_doc("Network Dealer", name)
+
+
+def appointment_duplicate(dealer, make, current_name, is_new):
+	if not dealer or not make:
+		return False
+	existing = frappe.db.get_value(
+		"Dealer Make Appointment",
+		{"dealer": dealer, "make": make},
+		"name",
+	)
+	return appointment_is_duplicate(
+		existing_name=existing,
+		current_name=current_name,
+		is_new=is_new,
+	)
 
 
 def appointment_covers_date(dealer, make, on_date):

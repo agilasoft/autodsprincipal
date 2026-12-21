@@ -1,0 +1,51 @@
+app_name = "autods_principal"
+app_title = "AutoDS Principal"
+app_publisher = "Agilasoft Technologies Inc."
+app_description = "Principal dealer-network app for AutoDS."
+app_email = "info@agilasoft.com"
+app_license = "mit"
+app_home = "/desk/dealer-network"
+
+add_to_apps_screen = [
+	{
+		"name": app_name,
+		"title": app_title,
+		"route": app_home,
+	}
+]
+
+after_install = "autods_principal.install.after_install"
+after_migrate = "autods_principal.install.after_migrate"
+
+permission_query_conditions = {
+	"Network Dealer": "autods_principal.permissions.network_dealer_query",
+	"Dealer Make Appointment": "autods_principal.permissions.dealer_document_query",
+	"Principal Target Issue": "autods_principal.permissions.dealer_document_query",
+	"Retail Delivery Report": "autods_principal.permissions.dealer_document_query",
+	"Network Warranty Claim": "autods_principal.permissions.dealer_document_query",
+	"Intake Batch": "autods_principal.permissions.dealer_document_query",
+}
+
+has_permission = {
+	"Network Dealer": "autods_principal.permissions.has_dealer_permission",
+	"Dealer Make Appointment": "autods_principal.permissions.has_dealer_permission",
+	"Principal Target Issue": "autods_principal.permissions.has_dealer_permission",
+	"Retail Delivery Report": "autods_principal.permissions.has_dealer_permission",
+	"Network Warranty Claim": "autods_principal.permissions.has_dealer_permission",
+	"Intake Batch": "autods_principal.permissions.has_dealer_permission",
+}
+
+user_data_fields = [
+	{
+		"doctype": "Retail Delivery Report",
+		"filter_by": "chassis",
+		"redact_fields": ["chassis"],
+		"partial": 1,
+	},
+	{
+		"doctype": "Network Warranty Claim",
+		"filter_by": "chassis",
+		"redact_fields": ["chassis"],
+		"partial": 1,
+	},
+]

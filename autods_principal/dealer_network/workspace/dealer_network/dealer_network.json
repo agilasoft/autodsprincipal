@@ -1,0 +1,141 @@
+{
+ "app": "autods_principal",
+ "charts": [],
+ "content": "[{\"id\": \"dn_h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Dealer Network</b></span>\", \"col\": 12}}, {\"id\": \"dn_s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Dealer\", \"col\": 4}}, {\"id\": \"dn_s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Retail Delivery Report\", \"col\": 4}}, {\"id\": \"dn_s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Warranty Claim\", \"col\": 4}}, {\"id\": \"dn_h2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Records</b></span>\", \"col\": 12}}, {\"id\": \"dn_c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Records\", \"col\": 12}}]",
+ "creation": "2026-12-21 00:00:00",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "hide_custom": 0,
+ "icon": "building",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Dealer Network",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Records",
+   "link_count": 8,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Make",
+   "link_count": 0,
+   "link_to": "Make",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Network Dealer",
+   "link_count": 0,
+   "link_to": "Network Dealer",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Dealer Make Appointment",
+   "link_count": 0,
+   "link_to": "Dealer Make Appointment",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Principal Target Issue",
+   "link_count": 0,
+   "link_to": "Principal Target Issue",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Retail Delivery Report",
+   "link_count": 0,
+   "link_to": "Retail Delivery Report",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Network Warranty Claim",
+   "link_count": 0,
+   "link_to": "Network Warranty Claim",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Intake Batch",
+   "link_count": 0,
+   "link_to": "Intake Batch",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Principal Settings",
+   "link_count": 0,
+   "link_to": "Principal Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-12-21 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Dealer Network",
+ "name": "Dealer Network",
+ "number_cards": [],
+ "owner": "Administrator",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 1.0,
+ "shortcuts": [
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Network Dealer",
+   "link_to": "Network Dealer",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Retail Delivery Report",
+   "link_to": "Retail Delivery Report",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Network Warranty Claim",
+   "link_to": "Network Warranty Claim",
+   "type": "DocType"
+  }
+ ],
+ "standard": 1,
+ "title": "Dealer Network",
+ "type": "Workspace"
+}

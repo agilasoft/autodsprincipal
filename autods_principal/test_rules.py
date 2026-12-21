@@ -1,0 +1,146 @@
+# Copyright (c) 2026, Agilasoft Technologies Inc. and contributors
+# For license information, please see license.txt
+
+import unittest
+from datetime import date
+
+from autods_principal.rules import (
+	PrincipalError,
+	appointment_covers,
+	evaluate_claim,
+	evaluate_dealer,
+	evaluate_delivery,
+	evaluate_make,
+	evaluate_target,
+	inspect_import_dealers,
+	inspect_import_headers,
+)
+
+
+class TestRules(unittest.TestCase):
+	def test_make_requires_code(self):
+		with self.assertRaises(PrincipalError):
+			evaluate_make(code=" ", description="Toyota")
+		self.assertEqual(evaluate_make(code=" TOY ", description=" Toyota "), ("TOY", "Toyota"))
+
+	def test_on_autods_dealer_needs_site(self):
+		with self.assertRaises(PrincipalError):
+			evaluate_dealer(
+				dealer_code="D1",
+				legal_name="North Motors",
+				participation="On AutoDS",
+				status="Active",
+				site_identifier="",
+			)
+		values = evaluate_dealer(
+			dealer_code="D1",
+			legal_name="North Motors",
+			participation="Off AutoDS",
+			status="Active",
+			site_identifier="",
+		)
+		self.assertEqual(values["participation"], "Off AutoDS")
+
+	def test_target_period_and_quantity(self):
+		status = evaluate_target(
+			dealer="D1",
+			dealer_found=True,
+			dealer_status="Active",
+			make="TOY",
+			make_found=True,
+			appointed=True,
+			period_start="2026-01-01",
+			period_end="2026-03-31",
+			quantity=4,
+			status="Draft",
+			docstatus=0,
+			submitting=False,
+		)
+		self.assertEqual(status, "Draft")
+		with self.assertRaises(PrincipalError):
+			evaluate_target(
+				dealer="D1",
+				dealer_found=True,
+				dealer_status="Suspended",
+				make="TOY",
+				make_found=True,
+				appointed=True,
+				period_start="2026-01-01",
+				period_end="2026-03-31",
+				quantity=4,
+				status="Draft",
+				docstatus=0,
+				submitting=False,
+			)
+
+	def test_delivery_rejects_duplicate_and_blank_chassis(self):
+		kwargs = dict(
+			dealer="D1",
+			dealer_found=True,
+			dealer_status="Active",
+			make="TOY",
+			make_found=True,
+			appointed=True,
+			chassis="CHS1",
+			delivery_date="2026-02-01",
+			source="Manual",
+			duplicate=False,
+			status="Draft",
+			docstatus=0,
+			submitting=True,
+		)
+		self.assertEqual(evaluate_delivery(**kwargs), "Submitted")
+		kwargs["duplicate"] = True
+		with self.assertRaises(PrincipalError):
+			evaluate_delivery(**kwargs)
+		kwargs["duplicate"] = False
+		kwargs["chassis"] = ""
+		with self.assertRaises(PrincipalError):
+			evaluate_delivery(**kwargs)
+
+	def test_claim_paths(self):
+		status, warning = evaluate_claim(
+			dealer="D1",
+			dealer_found=True,
+			dealer_status="Active",
+			participation="Off AutoDS",
+			chassis="CHS1",
+			failure_date="2026-02-02",
+			odometer=10,
+			decision="",
+			accepted_delivery=False,
+			status="Draft",
+			docstatus=0,
+			submitting=False,
+		)
+		self.assertEqual((status, warning), ("Draft", 1))
+		with self.assertRaises(PrincipalError):
+			evaluate_claim(
+				dealer="D1",
+				dealer_found=True,
+				dealer_status="Active",
+				participation="On AutoDS",
+				chassis="CHS1",
+				failure_date="2026-02-02",
+				odometer=10,
+				decision="Partial",
+				accepted_delivery=False,
+				status="Draft",
+				docstatus=0,
+				submitting=False,
+			)
+
+	def test_import_rejects_amount_and_mixed_dealers(self):
+		with self.assertRaises(PrincipalError):
+			inspect_import_headers(["dealer_code", "chassis", "amount"])
+		with self.assertRaises(PrincipalError):
+			inspect_import_dealers(["D1", "D2"], "D1")
+		inspect_import_dealers(["D1", "D1"], "D1")
+
+	def test_appointment_window(self):
+		self.assertTrue(appointment_covers(None, None, date(2026, 2, 1)))
+		self.assertFalse(appointment_covers("2026-03-01", None, "2026-02-01"))
+
+
+if __name__ == "__main__":
+	unittest.main()

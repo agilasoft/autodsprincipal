@@ -115,6 +115,23 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertEqual(icon["link_to"], "Dealers")
 		self.assertEqual(icon["logo_url"], "/assets/autods_principal/images/autods-logo.png")
 		self.assertFalse((ROOT / "desktop_icon" / "principal.json").exists())
+		settings = json.loads(
+			(
+				ROOT
+				/ "dealer_mgt"
+				/ "doctype"
+				/ "dealer_mgt_settings"
+				/ "dealer_mgt_settings.json"
+			).read_text(encoding="utf-8")
+		)
+		self.assertEqual(settings["name"], "Dealer Mgt Settings")
+		self.assertEqual(settings["module"], "Dealer Mgt")
+		self.assertFalse((ROOT / "dealer_mgt" / "doctype" / "principal_settings").exists())
+		self.assertIn("Dealer Mgt Settings", links)
+		self.assertNotIn("Principal Settings", links)
+		dealer_links = {item.get("link_to") for item in dealer_sidebar["items"]}
+		self.assertIn("Dealer Mgt Settings", dealer_links)
+		self.assertNotIn("Principal Settings", dealer_links)
 
 
 if __name__ == "__main__":

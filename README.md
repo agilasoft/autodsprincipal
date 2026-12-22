@@ -17,6 +17,8 @@ Support holds warranty and campaign records:
 
 OEM Setup holds Make and Dealer Mgt Settings. Capture for Off AutoDS dealers stays staff entry or file import. Network Dealer stores API Key and API Secret as Password fields. See `docs/dealer-connectivity.md`. Claim decisions stay on Network Warranty Claim.
 
+Desk lists Dealers, OEM Setup, and Support on the module dock, the same way ERPNext lists its modules. Each module keeps its workspace and icon.
+
 ## Installation
 
 ```bash

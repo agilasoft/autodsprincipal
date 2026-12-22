@@ -1,0 +1,39 @@
+{
+ "app": "autods_principal",
+ "creation": "2026-12-22 19:00:00",
+ "docstatus": 0,
+ "doctype": "Dock",
+ "idx": 0,
+ "items": [
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "building",
+   "link_to": "Dealers",
+   "link_type": "Sidebar",
+   "title": "Dealers"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "settings",
+   "link_to": "OEM Setup",
+   "link_type": "Sidebar",
+   "title": "OEM Setup"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "shield-check",
+   "link_to": "Support",
+   "link_type": "Sidebar",
+   "title": "Support"
+  }
+ ],
+ "modified": "2026-12-22 19:00:00",
+ "modified_by": "Administrator",
+ "name": "autods_principal",
+ "owner": "Administrator",
+ "standard": 1,
+ "user": ""
+}

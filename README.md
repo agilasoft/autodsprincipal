@@ -1,14 +1,14 @@
 # AutoDS Principal
 
-Manufacturer-side Dealer Mgt app for AutoDS. This app runs on the principal's own Frappe site. It does not replace dealer AutoDS.
+Manufacturer-side app for AutoDS. This app runs on the principal's own Frappe site. It does not replace dealer AutoDS.
 
 Dealer Mgt holds every dealer-related record and the AutoDS integration:
 
 - Make, Network Dealer, Dealer Make Appointment, Principal Target Issue
 - Retail Delivery Report, Network Warranty Claim, Intake Batch
-- AutoDS Export, which accepts a least-privilege snapshot from an On AutoDS dealer site
+- AutoDS Export and Dealer Connection
 
-Capture for Off AutoDS dealers is staff entry or file import. Capture for On AutoDS dealers is the same, plus AutoDS Export. Live pull or push against a dealer site is not in this slice. Secrets stay off these records.
+The Principal module is the dashboard only. Capture for Off AutoDS dealers stays staff entry or file import. Secrets stay off Network Dealer.
 
 ## Installation
 
@@ -18,10 +18,26 @@ bench get-app $URL_OF_THIS_REPO --branch main
 bench --site <site> install-app autods_principal
 ```
 
+## Site setup
+
+On the AutoDS dealer site:
+
+1. Create an API user that can read Vehicle Delivery Note and Warranty Claim, write Repair Order, and write Principal Target.
+2. In Principal Settings, set Site Identifier and Dealer Code.
+3. On Principal Connection, set the remote URL to the principal site.
+4. Connect, then turn on Auto Sync.
+
+On the principal site:
+
+1. Create a Network Dealer with Participation On AutoDS and the same Site Identifier.
+2. Create an API user with a receive role: System Manager, Principal Administrator, Principal Network Manager, or Principal Warranty.
+3. Create a Dealer Connection for that dealer. Set the AutoDS URL and the AutoDS API key and secret.
+4. Connect, then Pull Export.
+
 ## Tests
 
 ```bash
-python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract
+python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote
 ```
 
 These tests do not need a Frappe site.

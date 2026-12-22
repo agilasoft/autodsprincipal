@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Agilasoft Technologies Inc. and contributors
 # For license information, please see license.txt
 
-"""Apply one AutoDS Export payload into draft Dealer Mgt facts."""
+"""Apply one AutoDS export payload into draft Dealer Mgt facts."""
 
 import json
 
@@ -29,61 +29,88 @@ from autods_principal.rules import (
 	evaluate_delivery,
 )
 
+RECEIVE_ROLES = (
+	"System Manager",
+	"Principal Administrator",
+	"Principal Network Manager",
+	"Principal Warranty",
+)
+
 
 def apply_export(export):
 	if not export.payload_file:
 		frappe.throw(_("Attach an AutoDS export file."))
 	_check_apply_role()
-	dealer = dealer_row(export.dealer)
-	if not dealer:
-		frappe.throw(_("Dealer was not found."))
 	try:
-		require_autods_dealer(participation=dealer.participation, site_identifier=dealer.site_identifier)
-		payload = inspect_export_payload(
-			_read_payload(export.payload_file), dealer_site=dealer.site_identifier
+		result = apply_rows(
+			export.dealer,
+			_read_payload(export.payload_file),
+			allow_empty=False,
+			idempotent=False,
 		)
 	except PrincipalError as exc:
 		frappe.throw(_(str(exc)))
-
 	export.exceptions = []
+	for item in result["exceptions"]:
+		export.append("exceptions", item)
+	export.row_count = result["row_count"]
+	export.accepted_count = result["accepted"]
+	export.rejected_count = result["rejected"]
+	export.site_identifier = result["site_identifier"]
+	export.save()
+	return result
+
+
+def apply_rows(dealer_name, payload, *, allow_empty=False, idempotent=True):
+	dealer = dealer_row(dealer_name)
+	if not dealer:
+		raise PrincipalError("Dealer was not found.")
+	require_autods_dealer(participation=dealer.participation, site_identifier=dealer.site_identifier)
+	inspected = inspect_export_payload(
+		payload,
+		dealer_site=dealer.site_identifier,
+		allow_empty=allow_empty,
+	)
+	exceptions = []
 	accepted = 0
-	rows = [("delivery", row) for row in payload["deliveries"]] + [
-		("claim", row) for row in payload["claims"]
+	rows = [("delivery", row) for row in inspected["deliveries"]] + [
+		("claim", row) for row in inspected["claims"]
 	]
 	for index, (kind, row) in enumerate(rows, start=1):
 		try:
 			if kind == "delivery":
-				_accept_delivery(export.dealer, dealer, row)
+				_accept_delivery(dealer_name, dealer, row, idempotent=idempotent)
 			else:
-				_accept_claim(export.dealer, dealer, row)
+				_accept_claim(dealer_name, dealer, row, idempotent=idempotent)
 			accepted += 1
 		except PrincipalError as exc:
-			export.append(
-				"exceptions",
+			exceptions.append(
 				{
 					"row_number": index,
 					"reason": str(exc),
 					"raw_line": clean(row.get("name")),
-				},
+				}
 			)
-	export.row_count = len(rows)
-	export.accepted_count = accepted
-	export.rejected_count = len(export.exceptions)
-	export.site_identifier = dealer.site_identifier
-	export.save()
+	return {
+		"accepted": accepted,
+		"rejected": len(exceptions),
+		"row_count": len(rows),
+		"site_identifier": dealer.site_identifier,
+		"exceptions": exceptions,
+	}
 
 
-def _accept_delivery(dealer_name, dealer, row):
+def _accept_delivery(dealer_name, dealer, row, *, idempotent):
 	mapped = map_delivery(row)
 	existing = existing_autods_delivery(dealer_name, mapped["dealer_document_reference"])
 	if mapped["cancelled"]:
 		if not existing:
 			raise PrincipalError("Cancelled AutoDS delivery has no principal report.")
-		doc = frappe.get_doc("Retail Delivery Report", existing)
-		if doc.docstatus == 1:
-			doc.cancel()
+		_cancel_or_drop("Retail Delivery Report", existing)
 		return
 	if existing:
+		if idempotent:
+			return
 		raise PrincipalError("This AutoDS delivery is already reported.")
 	evaluate_delivery(
 		dealer=dealer_name,
@@ -114,17 +141,17 @@ def _accept_delivery(dealer_name, dealer, row):
 	).insert()
 
 
-def _accept_claim(dealer_name, dealer, row):
+def _accept_claim(dealer_name, dealer, row, *, idempotent):
 	mapped = map_claim(row)
 	existing = existing_autods_claim(dealer_name, mapped["dealer_document_reference"])
 	if mapped["cancelled"]:
 		if not existing:
 			raise PrincipalError("Cancelled AutoDS claim has no principal claim.")
-		doc = frappe.get_doc("Network Warranty Claim", existing)
-		if doc.docstatus == 1:
-			doc.cancel()
+		_cancel_or_drop("Network Warranty Claim", existing)
 		return
 	if existing:
+		if idempotent:
+			return
 		raise PrincipalError("This AutoDS claim is already reported.")
 	try:
 		evaluate_claim(
@@ -162,11 +189,18 @@ def _accept_claim(dealer_name, dealer, row):
 	).insert()
 
 
+def _cancel_or_drop(doctype, name):
+	doc = frappe.get_doc(doctype, name)
+	if doc.docstatus == 1:
+		doc.cancel()
+		return
+	if doc.docstatus == 0:
+		frappe.delete_doc(doctype, name)
+
+
 def _check_apply_role():
 	roles = set(frappe.get_roles())
-	if roles.intersection(
-		{"System Manager", "Principal Administrator", "Principal Network Manager", "Principal Warranty"}
-	):
+	if roles.intersection(set(RECEIVE_ROLES)):
 		return
 	frappe.throw(_("This role cannot apply an AutoDS export."))
 

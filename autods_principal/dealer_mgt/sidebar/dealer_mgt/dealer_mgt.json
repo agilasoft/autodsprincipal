@@ -35,6 +35,12 @@
    "link_type": "DocType",
    "link_to": "AutoDS Export",
    "type": "Link"
+  },
+  {
+   "label": "Dealer Connection",
+   "link_type": "DocType",
+   "link_to": "Dealer Connection",
+   "type": "Link"
   }
  ],
  "modified": "2026-12-21 00:00:00",

@@ -57,7 +57,7 @@ BLOCKED_EXPORT_FIELDS = BLOCKED_COLUMNS | {
 }
 
 
-def inspect_export_payload(payload, *, dealer_site):
+def inspect_export_payload(payload, *, dealer_site, allow_empty=False):
 	if not isinstance(payload, dict):
 		raise PrincipalError("The AutoDS export must be a JSON object.")
 	site = clean(payload.get("site_identifier"))
@@ -70,7 +70,7 @@ def inspect_export_payload(payload, *, dealer_site):
 	claims = payload.get("claims") or []
 	if not isinstance(deliveries, list) or not isinstance(claims, list):
 		raise PrincipalError("Deliveries and claims must be lists.")
-	if not deliveries and not claims:
+	if not deliveries and not claims and not allow_empty:
 		raise PrincipalError("The AutoDS export has no deliveries or claims.")
 	for row in deliveries:
 		_inspect_row(row, DELIVERY_FIELDS, DELIVERY_DOCTYPE)

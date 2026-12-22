@@ -1,0 +1,19 @@
+{
+ "app": "autods_principal",
+ "creation": "2026-12-22 00:00:00",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon": "building",
+ "icon_type": "Link",
+ "idx": 0,
+ "label": "Principal",
+ "link_to": "Principal",
+ "link_type": "Workspace Sidebar",
+ "modified": "2026-12-22 00:00:00",
+ "modified_by": "Administrator",
+ "name": "Principal",
+ "owner": "Administrator",
+ "parent_icon": "",
+ "standard": 1
+}

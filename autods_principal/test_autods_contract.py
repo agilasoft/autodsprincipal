@@ -88,6 +88,19 @@ class TestAutoDSContract(unittest.TestCase):
 			require_autods_dealer(participation="Off AutoDS", site_identifier="")
 		require_autods_dealer(participation="On AutoDS", site_identifier="north.example")
 
+	def test_empty_lists_are_allowed_for_pull(self):
+		payload = inspect_export_payload(
+			{"site_identifier": "north.example", "deliveries": [], "claims": []},
+			dealer_site="north.example",
+			allow_empty=True,
+		)
+		self.assertEqual(payload["deliveries"], [])
+		with self.assertRaises(PrincipalError):
+			inspect_export_payload(
+				{"site_identifier": "north.example", "deliveries": [], "claims": []},
+				dealer_site="north.example",
+			)
+
 
 if __name__ == "__main__":
 	unittest.main()

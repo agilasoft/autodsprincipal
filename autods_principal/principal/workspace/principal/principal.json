@@ -1,0 +1,58 @@
+{
+ "app": "autods_principal",
+ "charts": [],
+ "content": "[{\"id\": \"pr_h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Principal</b></span>\", \"col\": 12}}, {\"id\": \"pr_s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dealer Connection\", \"col\": 3}}, {\"id\": \"pr_s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Dealer\", \"col\": 3}}, {\"id\": \"pr_s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Retail Delivery Report\", \"col\": 3}}, {\"id\": \"pr_s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Warranty Claim\", \"col\": 3}}]",
+ "creation": "2026-12-22 00:00:00",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "hide_custom": 0,
+ "icon": "building",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Principal",
+ "links": [],
+ "modified": "2026-12-22 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Principal",
+ "name": "Principal",
+ "number_cards": [],
+ "owner": "Administrator",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 2.0,
+ "shortcuts": [
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Dealer Connection",
+   "link_to": "Dealer Connection",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Network Dealer",
+   "link_to": "Network Dealer",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Retail Delivery Report",
+   "link_to": "Retail Delivery Report",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Network Warranty Claim",
+   "link_to": "Network Warranty Claim",
+   "type": "DocType"
+  }
+ ],
+ "standard": 1,
+ "title": "Principal",
+ "type": "Workspace"
+}

@@ -16,6 +16,11 @@ class NetworkWarrantyClaim(Document):
 	def before_submit(self):
 		self.status, self.delivery_warning = self._evaluate(True)
 
+	def on_submit(self):
+		from autods_principal.dealer_mgt.writeback import push_decision
+
+		push_decision(self)
+
 	def on_cancel(self):
 		self.status = "Draft"
 		self.db_set("status", self.status)
@@ -27,6 +32,11 @@ class NetworkWarrantyClaim(Document):
 			self.decision = evaluate_decision(self.decision)
 		except PrincipalError as exc:
 			frappe.throw(_(str(exc)))
+
+	def on_update_after_submit(self):
+		from autods_principal.dealer_mgt.writeback import push_decision
+
+		push_decision(self)
 
 	def _evaluate(self, submitting):
 		from autods_principal.dealer_mgt.lookup import accepted_delivery, dealer_row

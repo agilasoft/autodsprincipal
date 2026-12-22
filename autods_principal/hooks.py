@@ -17,6 +17,10 @@ add_to_apps_screen = [
 after_install = "autods_principal.install.after_install"
 after_migrate = "autods_principal.install.after_migrate"
 
+scheduler_events = {
+	"hourly": ["autods_principal.dealer_mgt.sync.pull_enabled_connections"],
+}
+
 permission_query_conditions = {
 	"Network Dealer": "autods_principal.permissions.network_dealer_query",
 	"Dealer Make Appointment": "autods_principal.permissions.dealer_document_query",
@@ -25,6 +29,7 @@ permission_query_conditions = {
 	"Network Warranty Claim": "autods_principal.permissions.dealer_document_query",
 	"Intake Batch": "autods_principal.permissions.dealer_document_query",
 	"AutoDS Export": "autods_principal.permissions.dealer_document_query",
+	"Dealer Connection": "autods_principal.permissions.dealer_document_query",
 }
 
 has_permission = {
@@ -35,6 +40,7 @@ has_permission = {
 	"Network Warranty Claim": "autods_principal.permissions.has_dealer_permission",
 	"Intake Batch": "autods_principal.permissions.has_dealer_permission",
 	"AutoDS Export": "autods_principal.permissions.has_dealer_permission",
+	"Dealer Connection": "autods_principal.permissions.has_dealer_permission",
 }
 
 user_data_fields = [

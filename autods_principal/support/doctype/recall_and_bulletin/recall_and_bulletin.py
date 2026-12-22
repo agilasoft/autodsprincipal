@@ -8,7 +8,7 @@ from frappe.model.document import Document
 from autods_principal.rules import PrincipalError
 
 
-class RecallAndBulletin(Document):
+class RecallandBulletin(Document):
 	def validate(self):
 		from autods_principal.dealer_mgt.lookup import appointment_covers_date, dealer_row
 		from autods_principal.rules import evaluate_recall_bulletin

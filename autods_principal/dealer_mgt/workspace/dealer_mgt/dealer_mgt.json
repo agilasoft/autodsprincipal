@@ -16,7 +16,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Records",
-   "link_count": 9,
+   "link_count": 10,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -97,6 +97,16 @@
    "label": "AutoDS Export",
    "link_count": 0,
    "link_to": "AutoDS Export",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Dealer Connection",
+   "link_count": 0,
+   "link_to": "Dealer Connection",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"

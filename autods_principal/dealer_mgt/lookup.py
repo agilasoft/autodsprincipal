@@ -78,3 +78,32 @@ def existing_autods_claim(dealer, reference):
 		{"dealer": dealer, "dealer_document_reference": reference, "docstatus": ["<", 2]},
 		"name",
 	)
+
+
+def dealer_for_export(*, dealer, site_identifier):
+	from autods_principal.autods_contract import require_autods_dealer
+	from autods_principal.rules import PrincipalError, clean
+
+	name = clean(dealer)
+	site = clean(site_identifier)
+	row = dealer_row(name) if name else None
+	if not row and site:
+		found = frappe.db.get_value("Network Dealer", {"site_identifier": site}, "name")
+		row = dealer_row(found) if found else None
+	if not row:
+		raise PrincipalError("Dealer was not found.")
+	require_autods_dealer(participation=row.participation, site_identifier=row.site_identifier)
+	if site and clean(row.site_identifier) != site:
+		raise PrincipalError("The export site identifier does not match this dealer.")
+	if name and clean(row.name) != name and clean(row.dealer_code) != name:
+		raise PrincipalError("The export dealer does not match this Network Dealer.")
+	return row
+
+
+def connection_for_dealer(dealer):
+	if not dealer or not frappe.db.exists("DocType", "Dealer Connection"):
+		return None
+	name = frappe.db.get_value("Dealer Connection", {"dealer": dealer}, "name")
+	if not name:
+		return None
+	return frappe.get_doc("Dealer Connection", name)

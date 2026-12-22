@@ -15,6 +15,11 @@ class PrincipalTargetIssue(Document):
 	def before_submit(self):
 		self.status = self._evaluate(True)
 
+	def on_submit(self):
+		from autods_principal.dealer_mgt.writeback import push_target
+
+		push_target(self)
+
 	def on_cancel(self):
 		self.status = "Draft"
 		self.db_set("status", self.status)

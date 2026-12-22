@@ -77,6 +77,21 @@ class TestPrincipalModule(unittest.TestCase):
 	def test_dealers_oem_setup_and_support_modules(self):
 		modules = (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines()
 		self.assertEqual(modules, ["Dealers", "OEM Setup", "Support"])
+		dock = json.loads(
+			(ROOT / "dock" / "autods_principal" / "autods_principal.json").read_text(encoding="utf-8")
+		)
+		self.assertEqual(dock["doctype"], "Dock")
+		self.assertEqual(dock["app"], "autods_principal")
+		self.assertEqual(dock["standard"], 1)
+		self.assertEqual(
+			[(item["title"], item["link_to"], item["link_type"], item["icon"]) for item in dock["items"]],
+			[
+				("Dealers", "Dealers", "Sidebar", "building"),
+				("OEM Setup", "OEM Setup", "Sidebar", "settings"),
+				("Support", "Support", "Sidebar", "shield-check"),
+			],
+		)
+		self.assertTrue(all(item["hidden"] == 0 for item in dock["items"]))
 		self.assertTrue((ROOT / "dealers" / "doctype" / "network_dealer").exists())
 		self.assertFalse((ROOT / "dealers" / "doctype" / "network_warranty_claim").exists())
 		self.assertFalse((ROOT / "dealers" / "report" / "claims_awaiting_decision").exists())

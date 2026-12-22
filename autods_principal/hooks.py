@@ -4,15 +4,23 @@ app_publisher = "Agilasoft Technologies Inc."
 app_description = "Principal Dealer Mgt app for AutoDS."
 app_email = "info@agilasoft.com"
 app_license = "mit"
+app_logo_url = "/assets/autods_principal/images/autods-logo.png"
 app_home = "/desk/dealer-mgt"
 
 add_to_apps_screen = [
 	{
 		"name": app_name,
+		"logo": app_logo_url,
 		"title": app_title,
 		"route": app_home,
 	}
 ]
+
+# The principal site uses the AutoDS mark for the favicon and the splash.
+website_context = {
+	"favicon": "/assets/autods_principal/images/autods-favicon.png",
+	"splash_image": app_logo_url,
+}
 
 after_install = "autods_principal.install.after_install"
 after_migrate = "autods_principal.install.after_migrate"

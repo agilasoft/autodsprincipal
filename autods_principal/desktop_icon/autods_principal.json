@@ -1,0 +1,19 @@
+{
+ "app": "autods_principal",
+ "creation": "2026-12-22 00:00:00",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon_type": "App",
+ "idx": 0,
+ "label": "AutoDS Principal",
+ "link": "/desk/dealer-mgt",
+ "link_type": "External",
+ "logo_url": "/assets/autods_principal/images/autods-logo.png",
+ "modified": "2026-12-22 00:00:00",
+ "modified_by": "Administrator",
+ "name": "AutoDS Principal",
+ "owner": "Administrator",
+ "roles": [],
+ "standard": 1
+}

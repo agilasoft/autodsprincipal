@@ -53,6 +53,20 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertIn("def push_decision(", writeback)
 		self.assertIn("def push_target(", writeback)
 
+	def test_app_icon_is_the_autods_mark(self):
+		logo = (ROOT / "public" / "images" / "autods-logo.png").read_bytes()
+		favicon = (ROOT / "public" / "images" / "autods-favicon.png").read_bytes()
+		self.assertEqual(logo, favicon)
+		self.assertTrue(logo.startswith(b"\x89PNG\r\n\x1a\n"))
+		hooks = (ROOT / "hooks.py").read_text(encoding="utf-8")
+		self.assertIn('app_logo_url = "/assets/autods_principal/images/autods-logo.png"', hooks)
+		self.assertIn('"logo": app_logo_url', hooks)
+		self.assertIn('"favicon": "/assets/autods_principal/images/autods-favicon.png"', hooks)
+		self.assertIn('"splash_image": app_logo_url', hooks)
+		icon = json.loads((ROOT / "desktop_icon" / "autods_principal.json").read_text(encoding="utf-8"))
+		self.assertEqual(icon["icon_type"], "App")
+		self.assertEqual(icon["logo_url"], "/assets/autods_principal/images/autods-logo.png")
+
 	def test_principal_module_is_dashboard_only(self):
 		modules = (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines()
 		self.assertEqual(modules, ["Dealer Mgt", "Principal"])

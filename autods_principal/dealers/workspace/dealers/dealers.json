@@ -16,7 +16,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Network",
-   "link_count": 4,
+   "link_count": 3,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -47,16 +47,6 @@
    "label": "Dealer Connection",
    "link_count": 0,
    "link_to": "Dealer Connection",
-   "link_type": "DocType",
-   "onboard": 0,
-   "type": "Link"
-  },
-  {
-   "hidden": 0,
-   "is_query_report": 0,
-   "label": "Dealer Mgt Settings",
-   "link_count": 0,
-   "link_to": "Dealer Mgt Settings",
    "link_type": "DocType",
    "onboard": 0,
    "type": "Link"
@@ -159,7 +149,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-22 17:10:00",
+ "modified": "2026-12-22 17:30:00",
  "modified_by": "Administrator",
  "module": "Dealers",
  "name": "Dealers",

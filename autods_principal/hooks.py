@@ -1,11 +1,11 @@
 app_name = "autods_principal"
-app_title = "AutoDS Principal"
+app_title = "Dealers"
 app_publisher = "Agilasoft Technologies Inc."
-app_description = "Principal Dealer Mgt app for AutoDS."
+app_description = "Principal Dealers app for AutoDS."
 app_email = "info@agilasoft.com"
 app_license = "mit"
 app_logo_url = "/assets/autods_principal/images/autods-logo.png"
-app_home = "/desk/dealer-mgt"
+app_home = "/desk/dealers"
 
 add_to_apps_screen = [
 	{

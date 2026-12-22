@@ -172,7 +172,7 @@ class TestDealerConfiguration(unittest.TestCase):
 
 	def test_native_fields_are_password_and_hidden(self):
 		payload = json.loads(
-			(ROOT / "dealer_mgt" / "doctype" / "network_dealer" / "network_dealer.json").read_text(
+			(ROOT / "dealers" / "doctype" / "network_dealer" / "network_dealer.json").read_text(
 				encoding="utf-8"
 			)
 		)
@@ -191,7 +191,7 @@ class TestDealerConfiguration(unittest.TestCase):
 		self.assertEqual(roles["Principal Administrator"]["write"], 1)
 
 	def test_javascript_never_decrypts_credentials(self):
-		source = (ROOT / "dealer_mgt" / "doctype" / "network_dealer" / "network_dealer.js").read_text(
+		source = (ROOT / "dealers" / "doctype" / "network_dealer" / "network_dealer.js").read_text(
 			encoding="utf-8"
 		)
 		self.assertIn("Test Connection", source)

@@ -7,8 +7,9 @@ Dealer Mgt holds every dealer-related record and the AutoDS integration:
 - Make, Network Dealer, Dealer Make Appointment, Principal Target Issue
 - Retail Delivery Report, Network Warranty Claim, Intake Batch
 - AutoDS Export and Dealer Connection
+- Native API Connection fields on Network Dealer, used to test a dealer site
 
-The Dealers module is the dashboard only. Capture for Off AutoDS dealers stays staff entry or file import. Secrets stay off Network Dealer.
+The Dealers module is the dashboard only. Capture for Off AutoDS dealers stays staff entry or file import. Network Dealer stores API Key and API Secret as Password fields. See `docs/dealer-connectivity.md`.
 
 ## Installation
 
@@ -37,7 +38,7 @@ On the principal site:
 ## Tests
 
 ```bash
-python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote
+python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_dealer_connectivity
 ```
 
 These tests do not need a Frappe site.

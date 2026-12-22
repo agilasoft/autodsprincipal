@@ -3,7 +3,10 @@
 
 """First-slice rules. This module does not import Frappe."""
 
+import ipaddress
+import re
 from datetime import date, datetime
+from urllib.parse import urlparse
 
 DRAFT = "Draft"
 SUBMITTED = "Submitted"
@@ -12,7 +15,14 @@ OFF_AUTODS = "Off AutoDS"
 ACTIVE = "Active"
 SUSPENDED = "Suspended"
 ENDED = "Ended"
+NOT_TESTED = "Not Tested"
+CONNECTED = "Connected"
+FAILED = "Failed"
+LEGACY_NOT_TESTED = "Not Tested (Authenticated)"
+CONNECTION_STATUSES = (NOT_TESTED, CONNECTED, FAILED)
+INTEGRATION_ROLES = {"System Manager", "Principal Administrator"}
 SOURCES = ("AutoDS", "Manual", "File")
+HOST_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 DECISIONS = ("", "Accepted", "Partial", "Rejected")
 BLOCKED_COLUMNS = {
 	"amount",
@@ -63,12 +73,136 @@ def evaluate_dealer(*, dealer_code, legal_name, participation, status, site_iden
 		raise PrincipalError("An On AutoDS dealer needs a site identifier.")
 	if part == OFF_AUTODS and site:
 		raise PrincipalError("An Off AutoDS dealer stores no site identifier.")
+	if part == ON_AUTODS:
+		site = normalize_site_host(site)
 	return {
 		"dealer_code": code,
 		"legal_name": name,
 		"participation": part,
 		"status": state,
 		"site_identifier": site,
+		"api_base_url": derive_api_base_url(site) if part == ON_AUTODS else "",
+	}
+
+
+def normalize_site_host(site_identifier):
+	"""Return a lowercase hostname. Reject protocol, port, path, credentials, query, and fragment."""
+	text = clean(site_identifier)
+	if not text:
+		raise PrincipalError("An On AutoDS dealer needs a site identifier.")
+	lowered = text.lower()
+	if "://" in lowered or lowered.startswith("http:") or lowered.startswith("https:"):
+		raise PrincipalError("Site identifier must be a hostname, not a URL.")
+	if any(mark in text for mark in ("/", "?", "#", "@", "\\", " ")):
+		raise PrincipalError(
+			"Site identifier must be a hostname with no path, query, fragment, or credentials."
+		)
+	if ":" in text:
+		raise PrincipalError("Site identifier must be a hostname with no port.")
+	parsed = urlparse("//" + text)
+	if parsed.username or parsed.password or parsed.port or parsed.path or parsed.query or parsed.fragment:
+		raise PrincipalError(
+			"Site identifier must be a hostname with no path, query, fragment, credentials, or port."
+		)
+	host = (parsed.hostname or "").rstrip(".").lower()
+	if not host:
+		raise PrincipalError("Site identifier must be a hostname.")
+	try:
+		ipaddress.ip_address(host)
+	except ValueError:
+		pass
+	else:
+		raise PrincipalError("Site identifier must be a hostname, not an IP address.")
+	labels = host.split(".")
+	if len(host) > 253 or any(not HOST_LABEL.match(label) for label in labels):
+		raise PrincipalError("Site identifier must be a valid hostname.")
+	return host
+
+
+def derive_api_base_url(site_identifier):
+	host = normalize_site_host(site_identifier)
+	return f"https://{host}"
+
+
+def company_map_key(rows):
+	pairs = []
+	for row in rows or ():
+		if isinstance(row, dict):
+			company = clean(row.get("remote_company"))
+			site = clean(row.get("site_identifier"))
+		else:
+			company = clean(getattr(row, "remote_company", ""))
+			site = clean(getattr(row, "site_identifier", ""))
+		if company:
+			pairs.append((company, site))
+	return tuple(sorted(pairs))
+
+
+def evaluate_dealer_connection(
+	*,
+	participation,
+	status,
+	site_identifier,
+	enable_integration,
+	has_api_key,
+	has_api_secret,
+	connection_status,
+	company_map,
+	previous=None,
+	credentials_changed=False,
+):
+	part = clean(participation)
+	state = clean(status) or ACTIVE
+	enabled = 1 if enable_integration in (1, "1", True) else 0
+	current_status = clean(connection_status) or NOT_TESTED
+	if current_status == LEGACY_NOT_TESTED:
+		current_status = NOT_TESTED
+	if current_status not in CONNECTION_STATUSES:
+		current_status = NOT_TESTED
+	site = clean(site_identifier)
+	api_base_url = derive_api_base_url(site) if part == ON_AUTODS and site else ""
+	maps = company_map_key(company_map)
+	for company, map_site in maps:
+		if not company:
+			raise PrincipalError("Each company map row needs a remote company.")
+		if map_site:
+			map_host = normalize_site_host(map_site)
+			if part == ON_AUTODS and site and map_host != normalize_site_host(site):
+				raise PrincipalError("A company map site identifier must match the dealer endpoint.")
+	if previous:
+		prev_site = clean(previous.get("site_identifier"))
+		prev_maps = previous.get("company_map")
+		if prev_maps is not None and not isinstance(prev_maps, tuple):
+			prev_maps = company_map_key(prev_maps)
+		config_changed = (
+			credentials_changed
+			or (part == ON_AUTODS and prev_site and normalize_site_host(prev_site) != site)
+			or (prev_maps is not None and prev_maps != maps)
+		)
+		if config_changed:
+			current_status = NOT_TESTED
+			enabled = 0 if enabled and current_status != CONNECTED else enabled
+	cannot_enable = part != ON_AUTODS or state in (SUSPENDED, ENDED)
+	if cannot_enable:
+		if (
+			enable_integration in (1, "1", True)
+			and previous
+			and previous.get("enable_integration") in (1, "1", True)
+		):
+			enabled = 0
+		elif enable_integration in (1, "1", True):
+			raise PrincipalError("Only an Active On AutoDS dealer can enable integration.")
+		else:
+			enabled = 0
+	if enabled:
+		if not has_api_key or not has_api_secret:
+			raise PrincipalError("Enabling integration requires an API key and an API secret.")
+		if current_status != CONNECTED:
+			raise PrincipalError("Enabling integration requires a successful current connection test.")
+	return {
+		"api_base_url": api_base_url,
+		"enable_integration": enabled,
+		"connection_status": current_status,
 	}
 
 

@@ -35,15 +35,17 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertEqual(fields["last_connect_ok"], "Check")
 		self.assertEqual(fields["last_connect_message"], "Small Text")
 
-	def test_network_dealer_has_no_api_key(self):
+	def test_network_dealer_stores_native_password_fields(self):
 		payload = json.loads(
 			(ROOT / "dealer_mgt" / "doctype" / "network_dealer" / "network_dealer.json").read_text(
 				encoding="utf-8"
 			)
 		)
-		names = {field["fieldname"] for field in payload["fields"]}
-		self.assertNotIn("api_key", names)
-		self.assertNotIn("api_secret", names)
+		fields = {field["fieldname"]: field["fieldtype"] for field in payload["fields"]}
+		self.assertEqual(fields["api_key"], "Password")
+		self.assertEqual(fields["api_secret"], "Password")
+		self.assertEqual(fields["api_base_url"], "Data")
+		self.assertIn("api_connection", fields)
 
 	def test_connect_pull_and_push_methods_exist(self):
 		connection = (

@@ -1,0 +1,440 @@
+# Copyright (c) 2026, Agilasoft Technologies Inc. and contributors
+# For license information, please see license.txt
+
+import ast
+import json
+import unittest
+from pathlib import Path
+from unittest.mock import Mock
+
+from autods_principal.integrations.dealer_client import (
+	DealerClient,
+	company_resource_path,
+	is_blocked_ip,
+	redact_secrets,
+	resolve_public_addresses,
+	sanitize_payload,
+)
+from autods_principal.patches.migrate_network_dealer_api_fields import (
+	is_masked_secret,
+	normalize_connection_status,
+	plan_row_migration,
+)
+from autods_principal.rules import (
+	PrincipalError,
+	derive_api_base_url,
+	evaluate_dealer,
+	evaluate_dealer_connection,
+	normalize_site_host,
+)
+
+ROOT = Path(__file__).resolve().parent
+KEY = "test-api-key"
+SECRET = "test-api-secret"
+
+
+def json_response(payload, status=200, headers=None):
+	body = json.dumps(payload).encode("utf-8")
+	return status, headers or {}, body
+
+
+class FakeTransport:
+	def __init__(self, routes):
+		self.routes = routes
+		self.calls = []
+
+	def __call__(self, hostname, path, headers):
+		self.calls.append({"hostname": hostname, "path": path, "headers": dict(headers)})
+		if path not in self.routes:
+			return json_response({"exc": "missing"}, status=404)
+		result = self.routes[path]
+		if callable(result):
+			return result(hostname, path, headers)
+		return result
+
+
+def connected_routes(company="North Motors"):
+	encoded = company_resource_path(company)
+	return {
+		"/api/method/ping": json_response({"message": "pong"}),
+		"/api/method/frappe.auth.get_logged_user": json_response({"message": "api.user@example.com"}),
+		encoded: json_response({"data": {"name": company}}),
+	}
+
+
+class TestDealerConfiguration(unittest.TestCase):
+	def test_hostname_is_normalized_and_https_url_is_derived(self):
+		self.assertEqual(normalize_site_host("Dealer.Example"), "dealer.example")
+		self.assertEqual(derive_api_base_url("Dealer.Example"), "https://dealer.example")
+		values = evaluate_dealer(
+			dealer_code="D1",
+			legal_name="North Motors",
+			participation="On AutoDS",
+			status="Active",
+			site_identifier="Dealer.Example",
+		)
+		self.assertEqual(values["site_identifier"], "dealer.example")
+		self.assertEqual(values["api_base_url"], "https://dealer.example")
+
+	def test_site_identifier_rejects_url_parts(self):
+		for bad in (
+			"https://dealer.example",
+			"http://dealer.example",
+			"dealer.example/app",
+			"dealer.example?x=1",
+			"dealer.example#frag",
+			"user:secret@dealer.example",
+			"dealer.example:443",
+			"127.0.0.1",
+			"::1",
+		):
+			with self.assertRaises(PrincipalError):
+				normalize_site_host(bad)
+
+	def test_off_autods_suspended_and_ended_cannot_enable(self):
+		base = dict(
+			site_identifier="dealer.example",
+			enable_integration=1,
+			has_api_key=True,
+			has_api_secret=True,
+			connection_status="Connected",
+			company_map=[],
+		)
+		with self.assertRaises(PrincipalError):
+			evaluate_dealer_connection(participation="Off AutoDS", status="Active", **base)
+		with self.assertRaises(PrincipalError):
+			evaluate_dealer_connection(participation="On AutoDS", status="Suspended", **base)
+		with self.assertRaises(PrincipalError):
+			evaluate_dealer_connection(participation="On AutoDS", status="Ended", **base)
+
+	def test_enable_requires_credentials_and_current_success(self):
+		kwargs = dict(
+			participation="On AutoDS",
+			status="Active",
+			site_identifier="dealer.example",
+			enable_integration=1,
+			company_map=[],
+		)
+		with self.assertRaises(PrincipalError):
+			evaluate_dealer_connection(
+				has_api_key=False,
+				has_api_secret=True,
+				connection_status="Connected",
+				**kwargs,
+			)
+		with self.assertRaises(PrincipalError):
+			evaluate_dealer_connection(
+				has_api_key=True,
+				has_api_secret=True,
+				connection_status="Not Tested",
+				**kwargs,
+			)
+		values = evaluate_dealer_connection(
+			has_api_key=True,
+			has_api_secret=True,
+			connection_status="Connected",
+			**kwargs,
+		)
+		self.assertEqual(values["enable_integration"], 1)
+		self.assertEqual(values["api_base_url"], "https://dealer.example")
+
+	def test_endpoint_or_map_change_invalidates_verification(self):
+		values = evaluate_dealer_connection(
+			participation="On AutoDS",
+			status="Active",
+			site_identifier="other.example",
+			enable_integration=1,
+			has_api_key=True,
+			has_api_secret=True,
+			connection_status="Connected",
+			company_map=[{"remote_company": "North Motors", "site_identifier": "other.example"}],
+			previous={
+				"site_identifier": "dealer.example",
+				"company_map": (("North Motors", "dealer.example"),),
+				"enable_integration": 1,
+			},
+		)
+		self.assertEqual(values["connection_status"], "Not Tested")
+		self.assertEqual(values["enable_integration"], 0)
+
+	def test_company_map_site_must_match_dealer_endpoint(self):
+		with self.assertRaises(PrincipalError):
+			evaluate_dealer_connection(
+				participation="On AutoDS",
+				status="Active",
+				site_identifier="dealer.example",
+				enable_integration=0,
+				has_api_key=True,
+				has_api_secret=True,
+				connection_status="Not Tested",
+				company_map=[{"remote_company": "North Motors", "site_identifier": "other.example"}],
+			)
+
+	def test_native_fields_are_password_and_hidden(self):
+		payload = json.loads(
+			(ROOT / "dealer_mgt" / "doctype" / "network_dealer" / "network_dealer.json").read_text(
+				encoding="utf-8"
+			)
+		)
+		fields = {field["fieldname"]: field for field in payload["fields"]}
+		self.assertEqual(fields["api_connection"]["fieldtype"], "Section Break")
+		self.assertEqual(fields["api_connection"]["label"], "API Connection")
+		self.assertEqual(fields["api_base_url"]["read_only"], 1)
+		for name in ("api_key", "api_secret"):
+			self.assertEqual(fields[name]["fieldtype"], "Password")
+			self.assertEqual(fields[name]["no_copy"], 1)
+			self.assertEqual(fields[name]["print_hide"], 1)
+			self.assertEqual(fields[name]["report_hide"], 1)
+		self.assertIn("eval:doc.participation=='On AutoDS'", fields["api_connection"]["depends_on"])
+		roles = {row["role"]: row for row in payload["permissions"]}
+		self.assertEqual(roles["Principal Network Manager"].get("write", 0), 0)
+		self.assertEqual(roles["Principal Administrator"]["write"], 1)
+
+	def test_javascript_never_decrypts_credentials(self):
+		source = (ROOT / "dealer_mgt" / "doctype" / "network_dealer" / "network_dealer.js").read_text(
+			encoding="utf-8"
+		)
+		self.assertIn("Test Connection", source)
+		self.assertNotIn("get_password", source)
+		self.assertNotIn("api_secret", source)
+		self.assertIn("freeze", source)
+
+
+class TestDealerConnectionClient(unittest.TestCase):
+	def test_successful_connection_runs_three_checks(self):
+		transport = FakeTransport(connected_routes())
+		client = DealerClient(
+			site_identifier="dealer.example",
+			api_key=KEY,
+			api_secret=SECRET,
+			companies=[{"remote_company": "North Motors", "site_identifier": "dealer.example"}],
+			transport=transport,
+		)
+		result = client.test_connection()
+		self.assertEqual(result["ok"], 1)
+		self.assertEqual(result["status"], "Connected")
+		self.assertEqual(result["checks"]["ping"]["detail"], "pong")
+		self.assertEqual(result["checks"]["auth"]["user"], "api.user@example.com")
+		self.assertEqual(result["checks"]["companies"][0]["company"], "North Motors")
+		self.assertEqual(next(call["path"] for call in transport.calls), "/api/method/ping")
+		auth_headers = transport.calls[1]["headers"]
+		self.assertEqual(auth_headers["Authorization"], f"token {KEY}:{SECRET}")
+		self.assertNotIn("Authorization", transport.calls[0]["headers"])
+		dumped = json.dumps(result)
+		self.assertNotIn(KEY, dumped)
+		self.assertNotIn(SECRET, dumped)
+
+	def test_ping_alone_is_not_connected(self):
+		transport = FakeTransport(
+			{
+				"/api/method/ping": json_response({"message": "pong"}),
+				"/api/method/frappe.auth.get_logged_user": json_response({"message": "Guest"}),
+			}
+		)
+		client = DealerClient(
+			site_identifier="dealer.example",
+			api_key=KEY,
+			api_secret=SECRET,
+			transport=transport,
+		)
+		result = client.test_connection()
+		self.assertEqual(result["ok"], 0)
+		self.assertEqual(result["status"], "Failed")
+		self.assertTrue(result["checks"]["ping"]["ok"])
+		self.assertIsNone(result["checks"]["auth"])
+
+	def test_guest_is_rejected(self):
+		transport = FakeTransport(
+			{"/api/method/frappe.auth.get_logged_user": json_response({"message": "Guest"})}
+		)
+		client = DealerClient(
+			site_identifier="dealer.example",
+			api_key=KEY,
+			api_secret=SECRET,
+			transport=transport,
+		)
+		with self.assertRaises(PrincipalError):
+			client.get_logged_user()
+
+	def test_company_name_is_encoded(self):
+		self.assertEqual(company_resource_path("North Motors"), "/api/resource/Company/North%20Motors")
+
+	def test_redirect_is_rejected(self):
+		transport = FakeTransport(
+			{
+				"/api/method/ping": json_response(
+					{"message": "pong"}, status=302, headers={"location": "https://evil.example"}
+				)
+			}
+		)
+		client = DealerClient(site_identifier="dealer.example", transport=transport)
+		with self.assertRaises(PrincipalError):
+			client.ping()
+
+	def test_results_and_errors_are_sanitized(self):
+		self.assertEqual(
+			redact_secrets(f"token {KEY}:{SECRET}", (KEY, SECRET)), "token [redacted]:[redacted]"
+		)
+		cleaned = sanitize_payload({"api_key": KEY, "nested": {"api_secret": SECRET}}, (KEY, SECRET))
+		self.assertEqual(cleaned["api_key"], "[redacted]")
+		self.assertEqual(cleaned["nested"]["api_secret"], "[redacted]")
+		transport = FakeTransport(
+			{"/api/method/ping": json_response({"message": f"failed {KEY} {SECRET}"}, status=500)}
+		)
+		client = DealerClient(
+			site_identifier="dealer.example",
+			api_key=KEY,
+			api_secret=SECRET,
+			transport=transport,
+		)
+		result = client.test_connection()
+		dumped = json.dumps(result)
+		self.assertNotIn(KEY, dumped)
+		self.assertNotIn(SECRET, dumped)
+
+	def test_client_loads_password_fields_without_returning_them(self):
+		dealer = Mock()
+		dealer.get.side_effect = lambda field, default=None: {
+			"api_key": "*****",
+			"api_secret": "*****",
+			"site_identifier": "dealer.example",
+			"company_map": [],
+		}.get(field, default)
+		dealer.get_password.side_effect = lambda field: {"api_key": KEY, "api_secret": SECRET}[field]
+		client = DealerClient.from_dealer(dealer, transport=FakeTransport(connected_routes()))
+		self.assertEqual(client.api_key, KEY)
+		result = client.test_connection()
+		self.assertNotIn(KEY, json.dumps(result))
+
+
+class TestDealerSecurity(unittest.TestCase):
+	def test_blocked_addresses(self):
+		for address in (
+			"127.0.0.1",
+			"10.0.0.1",
+			"192.168.1.1",
+			"172.16.0.1",
+			"169.254.169.254",
+			"0.0.0.0",
+			"::1",
+			"fc00::1",
+			"fe80::1",
+		):
+			self.assertTrue(is_blocked_ip(address), address)
+		self.assertFalse(is_blocked_ip("1.1.1.1"))
+
+	def test_dns_must_resolve_to_public_addresses(self):
+		def public(host, port, type=0):
+			return [(0, 0, 0, "", ("1.1.1.1", 443))]
+
+		def loopback(host, port, type=0):
+			return [(0, 0, 0, "", ("127.0.0.1", 443))]
+
+		def mixed(host, port, type=0):
+			return [
+				(0, 0, 0, "", ("1.1.1.1", 443)),
+				(0, 0, 0, "", ("10.0.0.8", 443)),
+			]
+
+		self.assertEqual(resolve_public_addresses("dealer.example", resolver=public), ["1.1.1.1"])
+		with self.assertRaises(PrincipalError):
+			resolve_public_addresses("dealer.example", resolver=loopback)
+		with self.assertRaises(PrincipalError):
+			resolve_public_addresses("dealer.example", resolver=mixed)
+
+	def test_connector_does_not_import_subprocess_or_disable_tls(self):
+		source = (ROOT / "integrations" / "dealer_client.py").read_text(encoding="utf-8")
+		tree = ast.parse(source)
+		imported = []
+		for node in ast.walk(tree):
+			if isinstance(node, ast.Import):
+				imported.extend(alias.name.split(".")[0] for alias in node.names)
+			elif isinstance(node, ast.ImportFrom) and node.module:
+				imported.append(node.module.split(".")[0])
+		self.assertNotIn("subprocess", imported)
+		self.assertNotIn("frappe", imported)
+		self.assertNotIn("verify=False", source)
+		self.assertNotIn("ssl._create_unverified_context", source)
+		self.assertIn("ssl.create_default_context", source)
+		self.assertNotRegex(source, r"\bAM\b")
+		self.assertNotIn("autods.s.frappe.cloud", source)
+
+	def test_fixed_paths_only(self):
+		client = DealerClient(site_identifier="dealer.example", transport=FakeTransport({}))
+		with self.assertRaises(PrincipalError):
+			client._get("/api/method/frappe.client.get_list", authenticated=True)
+
+
+class TestDealerMigration(unittest.TestCase):
+	def test_maps_custom_fields_without_enabling_or_overwriting(self):
+		native = {
+			"api_base_url": "",
+			"api_key": "",
+			"api_secret": "",
+			"enable_integration": 0,
+			"connection_status": "",
+			"last_connection_test": None,
+			"last_successful_sync": None,
+			"last_connection_error": "",
+		}
+		custom = {
+			"custom_api_key": "*****",
+			"custom_api_secret": "*****",
+			"custom_enable_integration": 1,
+			"custom_connection_status": "Not Tested (Authenticated)",
+			"custom_last_connection_error": "old",
+		}
+		secrets = {"custom_api_key": KEY, "custom_api_secret": SECRET}
+
+		def decrypt(name):
+			return secrets.get(name, "")
+
+		updates = plan_row_migration(native, custom, decrypt)
+		self.assertEqual(updates["api_key"], KEY)
+		self.assertEqual(updates["api_secret"], SECRET)
+		self.assertEqual(updates["connection_status"], "Not Tested")
+		self.assertEqual(updates["enable_integration"], 0)
+		self.assertEqual(updates["last_connection_error"], "old")
+
+	def test_does_not_overwrite_native_values_or_copy_masks(self):
+		native = {
+			"api_key": "already-set",
+			"api_secret": "already-secret",
+			"connection_status": "Failed",
+			"enable_integration": 0,
+			"last_connection_error": "kept",
+		}
+		custom = {
+			"custom_api_key": "*****",
+			"custom_connection_status": "Connected",
+			"custom_last_connection_error": "legacy",
+		}
+		updates = plan_row_migration(native, custom, lambda name: "*****")
+		self.assertNotIn("api_key", updates)
+		self.assertNotIn("connection_status", updates)
+		self.assertNotEqual(updates.get("last_connection_error"), "legacy")
+		self.assertTrue(is_masked_secret("*****"))
+		self.assertEqual(normalize_connection_status("Not Tested (Authenticated)"), "Not Tested")
+
+	def test_historical_connected_status_is_invalidated(self):
+		updates = plan_row_migration(
+			{"connection_status": "", "enable_integration": 0},
+			{"custom_connection_status": "Connected"},
+			lambda name: "",
+		)
+		self.assertEqual(updates["connection_status"], "Not Tested")
+		self.assertEqual(updates["enable_integration"], 0)
+
+	def test_patch_is_safe_when_custom_fields_are_absent(self):
+		source = (ROOT / "patches" / "migrate_network_dealer_api_fields.py").read_text(encoding="utf-8")
+		self.assertIn("custom_api_key", source)
+		self.assertIn("get_decrypted_password", source)
+		self.assertIn("set_encrypted_password", source)
+		self.assertNotRegex(source, r"\bAM\b")
+		patches = (ROOT / "patches.txt").read_text(encoding="utf-8")
+		self.assertIn("[post_model_sync]", patches)
+		self.assertIn("migrate_network_dealer_api_fields", patches)
+
+
+if __name__ == "__main__":
+	unittest.main()

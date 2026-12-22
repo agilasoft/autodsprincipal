@@ -4,6 +4,6 @@
 from frappe.model.document import Document
 
 
-class PrincipalSettings(Document):
+class DealerMgtSettings(Document):
 	def validate(self):
 		self.organization_name = (self.organization_name or "").strip()

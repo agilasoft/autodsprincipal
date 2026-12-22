@@ -1,4 +1,5 @@
 [pre_model_sync]
 autods_principal.patches.rename_dealer_network_to_dealer_mgt
+autods_principal.patches.rename_principal_to_dealers
 
 [post_model_sync]

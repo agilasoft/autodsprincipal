@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parent
 
 class TestPrincipalModule(unittest.TestCase):
 	def test_ping_and_receive_export_exist(self):
-		source = (ROOT / "principal" / "integration.py").read_text(encoding="utf-8")
+		source = (ROOT / "dealers" / "integration.py").read_text(encoding="utf-8")
+		legacy = (ROOT / "principal" / "integration.py").read_text(encoding="utf-8")
+		self.assertIn("from autods_principal.dealers.integration import ping, receive_export", legacy)
 		self.assertIn("def ping(", source)
 		self.assertIn("def receive_export(", source)
 		self.assertIn('@frappe.whitelist()', source)
@@ -67,23 +69,50 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertEqual(icon["icon_type"], "App")
 		self.assertEqual(icon["logo_url"], "/assets/autods_principal/images/autods-logo.png")
 
-	def test_principal_module_is_dashboard_only(self):
+	def test_dealers_module_is_dashboard_only(self):
 		modules = (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines()
-		self.assertEqual(modules, ["Dealer Mgt", "Principal"])
+		self.assertEqual(modules, ["Dealer Mgt", "Dealers"])
+		self.assertFalse((ROOT / "dealers" / "doctype").exists())
 		self.assertFalse((ROOT / "principal" / "doctype").exists())
 		sidebar = json.loads(
-			(ROOT / "principal" / "sidebar" / "principal" / "principal.json").read_text(encoding="utf-8")
+			(ROOT / "dealers" / "sidebar" / "dealers" / "dealers.json").read_text(encoding="utf-8")
 		)
+		self.assertEqual(sidebar["title"], "Dealers")
+		self.assertEqual(sidebar["module"], "Dealers")
+		self.assertEqual(sidebar["items"][0]["link_to"], "Dealers")
 		links = {item.get("link_to") for item in sidebar["items"]}
 		self.assertIn("Dealer Connection", links)
 		self.assertIn("Claims Awaiting Decision", links)
-		workspace = json.loads(
-			(ROOT / "principal" / "workspace" / "principal" / "principal.json").read_text(encoding="utf-8")
+		self.assertEqual(
+			[item["label"] for item in sidebar["items"] if item["type"] == "Section Break"],
+			["Network", "Deliveries", "Warranty", "Intake"],
 		)
+		self.assertTrue(all(item.get("icon") for item in sidebar["items"]))
+		dealer_sidebar = json.loads(
+			(ROOT / "dealer_mgt" / "sidebar" / "dealer_mgt" / "dealer_mgt.json").read_text(encoding="utf-8")
+		)
+		self.assertEqual(dealer_sidebar["header_icon"], "store")
+		self.assertEqual(
+			[item["label"] for item in dealer_sidebar["items"] if item["type"] == "Section Break"],
+			["Network", "Deliveries", "Warranty", "Intake"],
+		)
+		self.assertIn("Make", {item.get("link_to") for item in dealer_sidebar["items"]})
+		self.assertTrue(all(item.get("icon") for item in dealer_sidebar["items"]))
+		dealer_icon = json.loads((ROOT / "desktop_icon" / "dealer_mgt.json").read_text(encoding="utf-8"))
+		self.assertEqual(dealer_icon["icon"], "store")
+		workspace = json.loads(
+			(ROOT / "dealers" / "workspace" / "dealers" / "dealers.json").read_text(encoding="utf-8")
+		)
+		self.assertEqual(workspace["title"], "Dealers")
+		self.assertEqual(workspace["module"], "Dealers")
+		self.assertIn("<b>Dealers</b>", workspace["content"])
 		cards = [row["label"] for row in workspace["links"] if row["type"] == "Card Break"]
 		self.assertEqual(cards, ["Network", "Deliveries", "Warranty", "Intake"])
-		icon = json.loads((ROOT / "desktop_icon" / "principal.json").read_text(encoding="utf-8"))
+		icon = json.loads((ROOT / "desktop_icon" / "dealers.json").read_text(encoding="utf-8"))
+		self.assertEqual(icon["label"], "Dealers")
+		self.assertEqual(icon["link_to"], "Dealers")
 		self.assertEqual(icon["logo_url"], "/assets/autods_principal/images/autods-logo.png")
+		self.assertFalse((ROOT / "desktop_icon" / "principal.json").exists())
 
 
 if __name__ == "__main__":

@@ -1,10 +1,10 @@
 app_name = "autods_principal"
 app_title = "AutoDS Principal"
 app_publisher = "Agilasoft Technologies Inc."
-app_description = "Principal dealer-network app for AutoDS."
+app_description = "Principal Dealer Mgt app for AutoDS."
 app_email = "info@agilasoft.com"
 app_license = "mit"
-app_home = "/desk/dealer-network"
+app_home = "/desk/dealer-mgt"
 
 add_to_apps_screen = [
 	{
@@ -24,6 +24,7 @@ permission_query_conditions = {
 	"Retail Delivery Report": "autods_principal.permissions.dealer_document_query",
 	"Network Warranty Claim": "autods_principal.permissions.dealer_document_query",
 	"Intake Batch": "autods_principal.permissions.dealer_document_query",
+	"AutoDS Export": "autods_principal.permissions.dealer_document_query",
 }
 
 has_permission = {
@@ -33,6 +34,7 @@ has_permission = {
 	"Retail Delivery Report": "autods_principal.permissions.has_dealer_permission",
 	"Network Warranty Claim": "autods_principal.permissions.has_dealer_permission",
 	"Intake Batch": "autods_principal.permissions.has_dealer_permission",
+	"AutoDS Export": "autods_principal.permissions.has_dealer_permission",
 }
 
 user_data_fields = [

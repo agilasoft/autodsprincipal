@@ -19,6 +19,9 @@ def after_install():
 
 def after_migrate():
 	ensure_roles()
+	from autods_principal.patches.rename_dealer_network_to_dealer_mgt import execute
+
+	execute()
 
 
 def ensure_roles():

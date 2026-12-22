@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Agilasoft Technologies Inc. and contributors
 # For license information, please see license.txt
 
-"""Principal webhook that AutoDS calls. Dealer records stay in Dealer Mgt."""
+"""Principal webhook that AutoDS calls. Dealer records stay in Dealers."""
 
 import frappe
 from frappe import _

@@ -2,14 +2,14 @@
 
 Manufacturer-side app for AutoDS. This app runs on the principal's own Frappe site. It does not replace dealer AutoDS.
 
-Dealer Mgt holds every dealer-related record and the AutoDS integration:
+Dealers holds every dealer-related record and the AutoDS integration:
 
-- Make, Network Dealer, Dealer Make Appointment, Principal Target Issue
+- Network Dealer, Dealer Make Appointment, Principal Target Issue
 - Retail Delivery Report, Network Warranty Claim, Intake Batch
 - AutoDS Export and Dealer Connection
 - Native API Connection fields on Network Dealer, used to test a dealer site
 
-The Dealers module is the dashboard only. Capture for Off AutoDS dealers stays staff entry or file import. Network Dealer stores API Key and API Secret as Password fields. See `docs/dealer-connectivity.md`.
+OEM Setup holds Make and Dealer Mgt Settings. Capture for Off AutoDS dealers stays staff entry or file import. Network Dealer stores API Key and API Secret as Password fields. See `docs/dealer-connectivity.md`.
 
 ## Installation
 

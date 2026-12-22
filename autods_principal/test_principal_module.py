@@ -21,12 +21,12 @@ class TestPrincipalModule(unittest.TestCase):
 
 	def test_dealer_connection_stores_password_fields(self):
 		payload = json.loads(
-			(ROOT / "dealer_mgt" / "doctype" / "dealer_connection" / "dealer_connection.json").read_text(
+			(ROOT / "dealers" / "doctype" / "dealer_connection" / "dealer_connection.json").read_text(
 				encoding="utf-8"
 			)
 		)
 		fields = {field["fieldname"]: field["fieldtype"] for field in payload["fields"]}
-		self.assertEqual(payload["module"], "Dealer Mgt")
+		self.assertEqual(payload["module"], "Dealers")
 		self.assertEqual(fields["api_key"], "Password")
 		self.assertEqual(fields["api_secret"], "Password")
 		self.assertEqual(fields["dealer"], "Link")
@@ -37,7 +37,7 @@ class TestPrincipalModule(unittest.TestCase):
 
 	def test_network_dealer_stores_native_password_fields(self):
 		payload = json.loads(
-			(ROOT / "dealer_mgt" / "doctype" / "network_dealer" / "network_dealer.json").read_text(
+			(ROOT / "dealers" / "doctype" / "network_dealer" / "network_dealer.json").read_text(
 				encoding="utf-8"
 			)
 		)
@@ -49,7 +49,7 @@ class TestPrincipalModule(unittest.TestCase):
 
 	def test_connect_pull_and_push_methods_exist(self):
 		connection = (
-			ROOT / "dealer_mgt" / "doctype" / "dealer_connection" / "dealer_connection.py"
+			ROOT / "dealers" / "doctype" / "dealer_connection" / "dealer_connection.py"
 		).read_text(encoding="utf-8")
 		writeback = (ROOT / "dealer_mgt" / "writeback.py").read_text(encoding="utf-8")
 		self.assertIn("def connect(", connection)
@@ -67,14 +67,18 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertIn('"logo": app_logo_url', hooks)
 		self.assertIn('"favicon": "/assets/autods_principal/images/autods-favicon.png"', hooks)
 		self.assertIn('"splash_image": app_logo_url', hooks)
+		self.assertIn('app_title = "Dealers"', hooks)
 		icon = json.loads((ROOT / "desktop_icon" / "autods_principal.json").read_text(encoding="utf-8"))
 		self.assertEqual(icon["icon_type"], "App")
+		self.assertEqual(icon["label"], "Dealers")
+		self.assertEqual(icon["name"], "Dealers")
 		self.assertEqual(icon["logo_url"], "/assets/autods_principal/images/autods-logo.png")
 
-	def test_dealers_module_is_dashboard_only(self):
+	def test_dealers_is_the_only_dealer_module(self):
 		modules = (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines()
-		self.assertEqual(modules, ["Dealer Mgt", "Dealers"])
-		self.assertFalse((ROOT / "dealers" / "doctype").exists())
+		self.assertEqual(modules, ["Dealers", "OEM Setup"])
+		self.assertTrue((ROOT / "dealers" / "doctype" / "network_dealer").exists())
+		self.assertFalse((ROOT / "dealer_mgt" / "doctype").exists())
 		self.assertFalse((ROOT / "principal" / "doctype").exists())
 		sidebar = json.loads(
 			(ROOT / "dealers" / "sidebar" / "dealers" / "dealers.json").read_text(encoding="utf-8")
@@ -85,23 +89,15 @@ class TestPrincipalModule(unittest.TestCase):
 		links = {item.get("link_to") for item in sidebar["items"]}
 		self.assertIn("Dealer Connection", links)
 		self.assertIn("Claims Awaiting Decision", links)
+		self.assertNotIn("Make", links)
+		self.assertNotIn("Dealer Mgt Settings", links)
 		self.assertEqual(
 			[item["label"] for item in sidebar["items"] if item["type"] == "Section Break"],
 			["Network", "Deliveries", "Warranty", "Intake"],
 		)
 		self.assertTrue(all(item.get("icon") for item in sidebar["items"]))
-		dealer_sidebar = json.loads(
-			(ROOT / "dealer_mgt" / "sidebar" / "dealer_mgt" / "dealer_mgt.json").read_text(encoding="utf-8")
-		)
-		self.assertEqual(dealer_sidebar["header_icon"], "store")
-		self.assertEqual(
-			[item["label"] for item in dealer_sidebar["items"] if item["type"] == "Section Break"],
-			["Network", "Deliveries", "Warranty", "Intake"],
-		)
-		self.assertIn("Make", {item.get("link_to") for item in dealer_sidebar["items"]})
-		self.assertTrue(all(item.get("icon") for item in dealer_sidebar["items"]))
-		dealer_icon = json.loads((ROOT / "desktop_icon" / "dealer_mgt.json").read_text(encoding="utf-8"))
-		self.assertEqual(dealer_icon["icon"], "store")
+		self.assertFalse((ROOT / "dealer_mgt" / "sidebar").exists())
+		self.assertFalse((ROOT / "desktop_icon" / "dealer_mgt.json").exists())
 		workspace = json.loads(
 			(ROOT / "dealers" / "workspace" / "dealers" / "dealers.json").read_text(encoding="utf-8")
 		)
@@ -118,20 +114,35 @@ class TestPrincipalModule(unittest.TestCase):
 		settings = json.loads(
 			(
 				ROOT
-				/ "dealer_mgt"
+				/ "oem_setup"
 				/ "doctype"
 				/ "dealer_mgt_settings"
 				/ "dealer_mgt_settings.json"
 			).read_text(encoding="utf-8")
 		)
 		self.assertEqual(settings["name"], "Dealer Mgt Settings")
-		self.assertEqual(settings["module"], "Dealer Mgt")
-		self.assertFalse((ROOT / "dealer_mgt" / "doctype" / "principal_settings").exists())
-		self.assertIn("Dealer Mgt Settings", links)
-		self.assertNotIn("Principal Settings", links)
-		dealer_links = {item.get("link_to") for item in dealer_sidebar["items"]}
-		self.assertIn("Dealer Mgt Settings", dealer_links)
-		self.assertNotIn("Principal Settings", dealer_links)
+		self.assertEqual(settings["module"], "OEM Setup")
+		self.assertFalse((ROOT / "oem_setup" / "doctype" / "principal_settings").exists())
+		make = json.loads((ROOT / "oem_setup" / "doctype" / "make" / "make.json").read_text(encoding="utf-8"))
+		self.assertEqual(make["module"], "OEM Setup")
+		oem_sidebar = json.loads(
+			(ROOT / "oem_setup" / "sidebar" / "oem_setup" / "oem_setup.json").read_text(encoding="utf-8")
+		)
+		self.assertEqual(oem_sidebar["title"], "OEM Setup")
+		self.assertEqual(oem_sidebar["module"], "OEM Setup")
+		oem_links = {item.get("link_to") for item in oem_sidebar["items"]}
+		self.assertIn("Make", oem_links)
+		self.assertIn("Dealer Mgt Settings", oem_links)
+		self.assertNotIn("Principal Settings", oem_links)
+		self.assertTrue(all(item.get("icon") for item in oem_sidebar["items"]))
+		oem_workspace = json.loads(
+			(ROOT / "oem_setup" / "workspace" / "oem_setup" / "oem_setup.json").read_text(encoding="utf-8")
+		)
+		self.assertEqual(oem_workspace["module"], "OEM Setup")
+		self.assertIn("<b>OEM Setup</b>", oem_workspace["content"])
+		oem_icon = json.loads((ROOT / "desktop_icon" / "oem_setup.json").read_text(encoding="utf-8"))
+		self.assertEqual(oem_icon["label"], "OEM Setup")
+		self.assertEqual(oem_icon["link_to"], "OEM Setup")
 
 
 if __name__ == "__main__":

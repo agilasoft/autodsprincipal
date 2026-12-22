@@ -7,13 +7,13 @@ import frappe
 
 OLD = "Principal Settings"
 NEW = "Dealer Mgt Settings"
-OWN_MODULE = "Dealer Mgt"
+OWN_MODULES = ("Dealer Mgt", "Dealers", "OEM Setup")
 
 
 def execute():
 	if not frappe.db.exists("DocType", OLD):
 		return
-	if frappe.db.get_value("DocType", OLD, "module") != OWN_MODULE:
+	if frappe.db.get_value("DocType", OLD, "module") not in OWN_MODULES:
 		return
 	if frappe.db.exists("DocType", NEW):
 		return

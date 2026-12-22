@@ -25,6 +25,12 @@
    "type": "Link"
   },
   {
+   "label": "Principal Target Issue",
+   "link_type": "DocType",
+   "link_to": "Principal Target Issue",
+   "type": "Link"
+  },
+  {
    "label": "Retail Delivery Report",
    "link_type": "DocType",
    "link_to": "Retail Delivery Report",
@@ -35,9 +41,15 @@
    "link_type": "DocType",
    "link_to": "Network Warranty Claim",
    "type": "Link"
+  },
+  {
+   "label": "Claims Awaiting Decision",
+   "link_type": "Report",
+   "link_to": "Claims Awaiting Decision",
+   "type": "Link"
   }
  ],
- "modified": "2026-12-22 00:00:00",
+ "modified": "2026-12-22 16:20:00",
  "modified_by": "Administrator",
  "module": "Principal",
  "name": "Principal",

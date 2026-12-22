@@ -1,7 +1,7 @@
 {
  "app": "autods_principal",
  "charts": [],
- "content": "[{\"id\": \"pr_h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Principal</b></span>\", \"col\": 12}}, {\"id\": \"pr_s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dealer Connection\", \"col\": 3}}, {\"id\": \"pr_s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Dealer\", \"col\": 3}}, {\"id\": \"pr_s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Retail Delivery Report\", \"col\": 3}}, {\"id\": \"pr_s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Warranty Claim\", \"col\": 3}}]",
+ "content": "[{\"id\": \"pr_h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Principal</b></span>\", \"col\": 12}}, {\"id\": \"pr_s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Claims Awaiting Decision\", \"col\": 3}}, {\"id\": \"pr_s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Warranty Claim\", \"col\": 3}}, {\"id\": \"pr_s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Retail Deliveries\", \"col\": 3}}, {\"id\": \"pr_s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dealer Connection\", \"col\": 3}}, {\"id\": \"pr_h2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Records</b></span>\", \"col\": 12}}, {\"id\": \"pr_c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Network\", \"col\": 3}}, {\"id\": \"pr_c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Deliveries\", \"col\": 3}}, {\"id\": \"pr_c3\", \"type\": \"card\", \"data\": {\"card_name\": \"Warranty\", \"col\": 3}}, {\"id\": \"pr_c4\", \"type\": \"card\", \"data\": {\"card_name\": \"Intake\", \"col\": 3}}]",
  "creation": "2026-12-22 00:00:00",
  "custom_blocks": [],
  "docstatus": 0,
@@ -11,8 +11,155 @@
  "idx": 0,
  "is_hidden": 0,
  "label": "Principal",
- "links": [],
- "modified": "2026-12-22 00:00:00",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Network",
+   "link_count": 4,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Network Dealer",
+   "link_count": 0,
+   "link_to": "Network Dealer",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Dealer Make Appointment",
+   "link_count": 0,
+   "link_to": "Dealer Make Appointment",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Dealer Connection",
+   "link_count": 0,
+   "link_to": "Dealer Connection",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Principal Settings",
+   "link_count": 0,
+   "link_to": "Principal Settings",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Deliveries",
+   "link_count": 3,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Retail Delivery Report",
+   "link_count": 0,
+   "link_to": "Retail Delivery Report",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Retail Deliveries",
+   "link_count": 0,
+   "link_to": "Retail Deliveries",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Principal Target Issue",
+   "link_count": 0,
+   "link_to": "Principal Target Issue",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Warranty",
+   "link_count": 2,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Network Warranty Claim",
+   "link_count": 0,
+   "link_to": "Network Warranty Claim",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Claims Awaiting Decision",
+   "link_count": 0,
+   "link_to": "Claims Awaiting Decision",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Intake",
+   "link_count": 2,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Intake Batch",
+   "link_count": 0,
+   "link_to": "Intake Batch",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "AutoDS Export",
+   "link_count": 0,
+   "link_to": "AutoDS Export",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-12-22 16:30:00",
  "modified_by": "Administrator",
  "module": "Principal",
  "name": "Principal",
@@ -25,30 +172,30 @@
  "shortcuts": [
   {
    "color": "Grey",
-   "doc_view": "List",
-   "label": "Dealer Connection",
-   "link_to": "Dealer Connection",
-   "type": "DocType"
-  },
-  {
-   "color": "Grey",
-   "doc_view": "List",
-   "label": "Network Dealer",
-   "link_to": "Network Dealer",
-   "type": "DocType"
-  },
-  {
-   "color": "Grey",
-   "doc_view": "List",
-   "label": "Retail Delivery Report",
-   "link_to": "Retail Delivery Report",
-   "type": "DocType"
+   "doc_view": "",
+   "label": "Claims Awaiting Decision",
+   "link_to": "Claims Awaiting Decision",
+   "type": "Report"
   },
   {
    "color": "Grey",
    "doc_view": "List",
    "label": "Network Warranty Claim",
    "link_to": "Network Warranty Claim",
+   "type": "DocType"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Retail Deliveries",
+   "link_to": "Retail Deliveries",
+   "type": "Report"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Dealer Connection",
+   "link_to": "Dealer Connection",
    "type": "DocType"
   }
  ],

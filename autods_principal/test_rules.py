@@ -13,6 +13,7 @@ from autods_principal.rules import (
 	evaluate_dealer,
 	evaluate_delivery,
 	evaluate_make,
+	evaluate_recall_bulletin,
 	evaluate_target,
 	inspect_import_dealers,
 	inspect_import_headers,
@@ -138,6 +139,74 @@ class TestRules(unittest.TestCase):
 		with self.assertRaises(PrincipalError):
 			inspect_import_dealers(["D1", "D2"], "D1")
 		inspect_import_dealers(["D1", "D1"], "D1")
+
+	def test_recall_bulletin_keeps_decision_off_the_campaign(self):
+		code, title = evaluate_recall_bulletin(
+			campaign_code=" RC-1 ",
+			title=" Airbag recall ",
+			make="TOY",
+			make_found=True,
+			campaign_kind="Recall",
+			units=[
+				{
+					"chassis": "CHS1",
+					"dealer": "D1",
+					"dealer_found": True,
+					"dealer_status": "Active",
+					"appointed": True,
+					"claim": "NWC-1",
+					"claim_found": True,
+					"claim_dealer": "D1",
+					"claim_chassis": "CHS1",
+					"unit_status": "Claimed",
+				}
+			],
+		)
+		self.assertEqual((code, title), ("RC-1", "Airbag recall"))
+		with self.assertRaises(PrincipalError):
+			evaluate_recall_bulletin(
+				campaign_code="RC-1",
+				title="Airbag recall",
+				make="TOY",
+				make_found=True,
+				campaign_kind="Recall",
+				units=[
+					{
+						"chassis": "CHS1",
+						"dealer": "D1",
+						"dealer_found": True,
+						"dealer_status": "Active",
+						"appointed": True,
+						"claim": "",
+						"claim_found": True,
+						"claim_dealer": "",
+						"claim_chassis": "",
+						"unit_status": "Claimed",
+					}
+				],
+			)
+		with self.assertRaises(PrincipalError):
+			evaluate_recall_bulletin(
+				campaign_code="RC-1",
+				title="Airbag recall",
+				make="TOY",
+				make_found=True,
+				campaign_kind="Recall",
+				units=[
+					{
+						"chassis": "CHS1",
+						"dealer": "D1",
+						"dealer_found": True,
+						"dealer_status": "Active",
+						"appointed": True,
+						"claim": "NWC-1",
+						"claim_found": True,
+						"claim_dealer": "D2",
+						"claim_chassis": "CHS1",
+						"unit_status": "Claimed",
+					}
+				],
+			)
 
 	def test_appointment_window(self):
 		self.assertTrue(appointment_covers(None, None, date(2026, 2, 1)))

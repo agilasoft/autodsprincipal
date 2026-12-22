@@ -7,5 +7,6 @@ autods_principal.patches.merge_dealer_mgt_into_dealers
 [post_model_sync]
 autods_principal.patches.migrate_network_dealer_api_fields
 autods_principal.patches.move_setup_to_oem_setup
+autods_principal.patches.move_warranty_to_support
 autods_principal.patches.rename_desk_icon_to_dealers
 

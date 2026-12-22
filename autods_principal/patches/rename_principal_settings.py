@@ -7,7 +7,7 @@ import frappe
 
 OLD = "Principal Settings"
 NEW = "Dealer Mgt Settings"
-OWN_MODULES = ("Dealer Mgt", "Dealers", "OEM Setup")
+OWN_MODULES = ("Dealer Mgt", "Dealers", "OEM Setup", "Support")
 
 
 def execute():

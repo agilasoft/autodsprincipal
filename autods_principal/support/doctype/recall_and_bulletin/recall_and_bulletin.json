@@ -1,0 +1,121 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 18:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "campaign_code",
+  "title",
+  "make",
+  "campaign_kind",
+  "issued_on",
+  "population"
+ ],
+ "fields": [
+  {
+   "fieldname": "campaign_code",
+   "fieldtype": "Data",
+   "label": "Campaign Code",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "make",
+   "fieldtype": "Link",
+   "label": "Make",
+   "options": "Make",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "campaign_kind",
+   "fieldtype": "Select",
+   "label": "Campaign Kind",
+   "options": "Recall\nBulletin",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "issued_on",
+   "fieldtype": "Date",
+   "label": "Issued On"
+  },
+  {
+   "fieldname": "population",
+   "fieldtype": "Table",
+   "label": "Population",
+   "options": "Recall Bulletin Unit"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-22 18:00:00",
+ "modified_by": "Administrator",
+ "module": "Support",
+ "name": "Recall and Bulletin",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1,
+   "share": 1
+  },
+  {
+   "role": "Principal Warranty",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "create": 1,
+   "write": 1
+  },
+  {
+   "role": "Principal Administrator",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1
+  },
+  {
+   "role": "Principal Network Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1
+  },
+  {
+   "role": "Principal Auditor",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "field:campaign_code",
+ "naming_rule": "By fieldname",
+ "title_field": "title",
+ "search_fields": "campaign_code,title,make,campaign_kind"
+}

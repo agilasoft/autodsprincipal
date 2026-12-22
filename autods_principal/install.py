@@ -21,6 +21,7 @@ def after_migrate():
 	ensure_roles()
 	from autods_principal.patches.merge_dealer_mgt_into_dealers import execute as merge_dealers
 	from autods_principal.patches.move_setup_to_oem_setup import execute as move_setup
+	from autods_principal.patches.move_warranty_to_support import execute as move_support
 	from autods_principal.patches.rename_dealer_network_to_dealer_mgt import execute
 	from autods_principal.patches.rename_desk_icon_to_dealers import execute as rename_icon
 	from autods_principal.patches.rename_principal_settings import execute as rename_settings
@@ -31,6 +32,7 @@ def after_migrate():
 	rename_settings()
 	merge_dealers()
 	move_setup()
+	move_support()
 	rename_icon()
 
 

@@ -9,7 +9,7 @@
  "is_standard": "Yes",
  "modified": "2026-12-21 00:00:00",
  "modified_by": "Administrator",
- "module": "Dealers",
+ "module": "Support",
  "name": "Claims Awaiting Decision",
  "owner": "Administrator",
  "ref_doctype": "Network Warranty Claim",

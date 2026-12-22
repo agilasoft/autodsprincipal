@@ -216,6 +216,15 @@ class TestPrincipalModule(unittest.TestCase):
 		hooks = (ROOT / "hooks.py").read_text(encoding="utf-8")
 		self.assertIn('"Recall and Bulletin"', hooks)
 
+	def test_dealer_network_patch_does_not_rename_module_def(self):
+		source = (ROOT / "patches" / "rename_dealer_network_to_dealer_mgt.py").read_text(encoding="utf-8")
+		self.assertIn('OLD = "Dealer Network"', source)
+		self.assertIn('NEW = "Dealers"', source)
+		self.assertNotIn("frappe.rename_doc", source)
+		self.assertIn("Dealers", (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines())
+		self.assertNotIn("Dealer Network", (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines())
+		self.assertNotIn("Dealer Mgt", (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines())
+
 
 if __name__ == "__main__":
 	unittest.main()

@@ -74,10 +74,14 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertEqual(icon["name"], "Dealers")
 		self.assertEqual(icon["logo_url"], "/assets/autods_principal/images/autods-logo.png")
 
-	def test_dealers_is_the_only_dealer_module(self):
+	def test_dealers_oem_setup_and_support_modules(self):
 		modules = (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines()
-		self.assertEqual(modules, ["Dealers", "OEM Setup"])
+		self.assertEqual(modules, ["Dealers", "OEM Setup", "Support"])
 		self.assertTrue((ROOT / "dealers" / "doctype" / "network_dealer").exists())
+		self.assertFalse((ROOT / "dealers" / "doctype" / "network_warranty_claim").exists())
+		self.assertFalse((ROOT / "dealers" / "report" / "claims_awaiting_decision").exists())
+		self.assertTrue((ROOT / "support" / "doctype" / "network_warranty_claim").exists())
+		self.assertTrue((ROOT / "support" / "doctype" / "recall_and_bulletin").exists())
 		self.assertFalse((ROOT / "dealer_mgt" / "doctype").exists())
 		self.assertFalse((ROOT / "principal" / "doctype").exists())
 		sidebar = json.loads(
@@ -88,12 +92,15 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertEqual(sidebar["items"][0]["link_to"], "Dealers")
 		links = {item.get("link_to") for item in sidebar["items"]}
 		self.assertIn("Dealer Connection", links)
-		self.assertIn("Claims Awaiting Decision", links)
+		self.assertIn("Network Dealer", links)
+		self.assertNotIn("Claims Awaiting Decision", links)
+		self.assertNotIn("Network Warranty Claim", links)
+		self.assertNotIn("Recall and Bulletin", links)
 		self.assertNotIn("Make", links)
 		self.assertNotIn("Dealer Mgt Settings", links)
 		self.assertEqual(
 			[item["label"] for item in sidebar["items"] if item["type"] == "Section Break"],
-			["Network", "Deliveries", "Warranty", "Intake"],
+			["Network", "Deliveries", "Intake"],
 		)
 		self.assertTrue(all(item.get("icon") for item in sidebar["items"]))
 		self.assertFalse((ROOT / "dealer_mgt" / "sidebar").exists())
@@ -104,8 +111,15 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertEqual(workspace["title"], "Dealers")
 		self.assertEqual(workspace["module"], "Dealers")
 		self.assertIn("<b>Dealers</b>", workspace["content"])
+		self.assertNotIn("Network Warranty Claim", workspace["content"])
+		self.assertNotIn("Claims Awaiting Decision", workspace["content"])
+		self.assertNotIn("Warranty", workspace["content"])
 		cards = [row["label"] for row in workspace["links"] if row["type"] == "Card Break"]
-		self.assertEqual(cards, ["Network", "Deliveries", "Warranty", "Intake"])
+		self.assertEqual(cards, ["Network", "Deliveries", "Intake"])
+		workspace_links = {row.get("link_to") for row in workspace["links"]}
+		self.assertIn("Network Dealer", workspace_links)
+		self.assertNotIn("Network Warranty Claim", workspace_links)
+		self.assertNotIn("Claims Awaiting Decision", workspace_links)
 		icon = json.loads((ROOT / "desktop_icon" / "dealers.json").read_text(encoding="utf-8"))
 		self.assertEqual(icon["label"], "Dealers")
 		self.assertEqual(icon["link_to"], "Dealers")
@@ -143,6 +157,64 @@ class TestPrincipalModule(unittest.TestCase):
 		oem_icon = json.loads((ROOT / "desktop_icon" / "oem_setup.json").read_text(encoding="utf-8"))
 		self.assertEqual(oem_icon["label"], "OEM Setup")
 		self.assertEqual(oem_icon["link_to"], "OEM Setup")
+		claim = json.loads(
+			(
+				ROOT / "support" / "doctype" / "network_warranty_claim" / "network_warranty_claim.json"
+			).read_text(encoding="utf-8")
+		)
+		self.assertEqual(claim["module"], "Support")
+		claim_fields = {field["fieldname"] for field in claim["fields"]}
+		self.assertIn("decision", claim_fields)
+		self.assertIn("failed_part_return", claim_fields)
+		warranty_roles = {row["role"]: row for row in claim["permissions"]}
+		self.assertEqual(warranty_roles["Principal Warranty"]["write"], 1)
+		self.assertEqual(warranty_roles["Principal Warranty"]["submit"], 1)
+		report = json.loads(
+			(
+				ROOT / "support" / "report" / "claims_awaiting_decision" / "claims_awaiting_decision.json"
+			).read_text(encoding="utf-8")
+		)
+		self.assertEqual(report["module"], "Support")
+		self.assertEqual(report["ref_doctype"], "Network Warranty Claim")
+		campaign = json.loads(
+			(ROOT / "support" / "doctype" / "recall_and_bulletin" / "recall_and_bulletin.json").read_text(
+				encoding="utf-8"
+			)
+		)
+		self.assertEqual(campaign["module"], "Support")
+		campaign_fields = {field["fieldname"] for field in campaign["fields"]}
+		self.assertIn("population", campaign_fields)
+		self.assertNotIn("decision", campaign_fields)
+		support_sidebar = json.loads(
+			(ROOT / "support" / "sidebar" / "support" / "support.json").read_text(encoding="utf-8")
+		)
+		self.assertEqual(support_sidebar["title"], "Support")
+		self.assertEqual(support_sidebar["module"], "Support")
+		support_links = {item.get("link_to") for item in support_sidebar["items"]}
+		self.assertIn("Network Warranty Claim", support_links)
+		self.assertIn("Claims Awaiting Decision", support_links)
+		self.assertIn("Recall and Bulletin", support_links)
+		self.assertEqual(
+			[item["label"] for item in support_sidebar["items"] if item["type"] == "Section Break"],
+			["Warranty", "Campaign"],
+		)
+		self.assertTrue(all(item.get("icon") for item in support_sidebar["items"]))
+		support_workspace = json.loads(
+			(ROOT / "support" / "workspace" / "support" / "support.json").read_text(encoding="utf-8")
+		)
+		self.assertEqual(support_workspace["module"], "Support")
+		self.assertIn("<b>Support</b>", support_workspace["content"])
+		self.assertIn("Network Warranty Claim", support_workspace["content"])
+		self.assertIn("Recall and Bulletin", support_workspace["content"])
+		support_cards = [row["label"] for row in support_workspace["links"] if row["type"] == "Card Break"]
+		self.assertEqual(support_cards, ["Warranty", "Campaign"])
+		support_icon = json.loads((ROOT / "desktop_icon" / "support.json").read_text(encoding="utf-8"))
+		self.assertEqual(support_icon["label"], "Support")
+		self.assertEqual(support_icon["link_to"], "Support")
+		patches = (ROOT / "patches.txt").read_text(encoding="utf-8")
+		self.assertIn("autods_principal.patches.move_warranty_to_support", patches)
+		hooks = (ROOT / "hooks.py").read_text(encoding="utf-8")
+		self.assertIn('"Recall and Bulletin"', hooks)
 
 
 if __name__ == "__main__":

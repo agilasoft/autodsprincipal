@@ -35,6 +35,7 @@ permission_query_conditions = {
 	"Principal Target Issue": "autods_principal.permissions.dealer_document_query",
 	"Retail Delivery Report": "autods_principal.permissions.dealer_document_query",
 	"Network Warranty Claim": "autods_principal.permissions.dealer_document_query",
+	"Recall and Bulletin": "autods_principal.permissions.dealer_document_query",
 	"Intake Batch": "autods_principal.permissions.dealer_document_query",
 	"AutoDS Export": "autods_principal.permissions.dealer_document_query",
 	"Dealer Connection": "autods_principal.permissions.dealer_document_query",
@@ -46,6 +47,7 @@ has_permission = {
 	"Principal Target Issue": "autods_principal.permissions.has_dealer_permission",
 	"Retail Delivery Report": "autods_principal.permissions.has_dealer_permission",
 	"Network Warranty Claim": "autods_principal.permissions.has_dealer_permission",
+	"Recall and Bulletin": "autods_principal.permissions.has_dealer_permission",
 	"Intake Batch": "autods_principal.permissions.has_dealer_permission",
 	"AutoDS Export": "autods_principal.permissions.has_dealer_permission",
 	"Dealer Connection": "autods_principal.permissions.has_dealer_permission",
@@ -60,6 +62,12 @@ user_data_fields = [
 	},
 	{
 		"doctype": "Network Warranty Claim",
+		"filter_by": "chassis",
+		"redact_fields": ["chassis"],
+		"partial": 1,
+	},
+	{
+		"doctype": "Recall Bulletin Unit",
 		"filter_by": "chassis",
 		"redact_fields": ["chassis"],
 		"partial": 1,

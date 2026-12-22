@@ -1,0 +1,58 @@
+{
+ "actions": [],
+ "creation": "2026-12-22 18:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "chassis",
+  "dealer",
+  "claim",
+  "unit_status"
+ ],
+ "fields": [
+  {
+   "fieldname": "chassis",
+   "fieldtype": "Data",
+   "label": "Chassis",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "dealer",
+   "fieldtype": "Link",
+   "label": "Dealer",
+   "options": "Network Dealer",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "claim",
+   "fieldtype": "Link",
+   "label": "Network Warranty Claim",
+   "options": "Network Warranty Claim",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "unit_status",
+   "fieldtype": "Select",
+   "label": "Unit Status",
+   "options": "Open\nClaimed",
+   "default": "Open",
+   "reqd": 1,
+   "in_list_view": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-22 18:00:00",
+ "modified_by": "Administrator",
+ "module": "Support",
+ "name": "Recall Bulletin Unit",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "istable": 1,
+ "editable_grid": 1
+}

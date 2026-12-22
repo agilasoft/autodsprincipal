@@ -24,6 +24,8 @@ INTEGRATION_ROLES = {"System Manager", "Principal Administrator"}
 SOURCES = ("AutoDS", "Manual", "File")
 HOST_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 DECISIONS = ("", "Accepted", "Partial", "Rejected")
+CAMPAIGN_KINDS = ("Recall", "Bulletin")
+UNIT_STATUSES = ("Open", "Claimed")
 BLOCKED_COLUMNS = {
 	"amount",
 	"incentive",
@@ -348,6 +350,65 @@ def evaluate_decision(decision):
 	if clean(decision) not in DECISIONS:
 		raise PrincipalError("Decision must be blank, Accepted, Partial, or Rejected.")
 	return clean(decision)
+
+
+def evaluate_recall_bulletin(*, campaign_code, title, make, make_found, campaign_kind, units):
+	if not clean(campaign_code):
+		raise PrincipalError("Campaign code is required.")
+	if not clean(title):
+		raise PrincipalError("Title is required.")
+	if not clean(make):
+		raise PrincipalError("Make is required.")
+	if not make_found:
+		raise PrincipalError("Make was not found.")
+	if clean(campaign_kind) not in CAMPAIGN_KINDS:
+		raise PrincipalError("Campaign kind must be Recall or Bulletin.")
+	seen = set()
+	for unit in units or ():
+		chassis = clean(unit.get("chassis") if isinstance(unit, dict) else getattr(unit, "chassis", ""))
+		dealer = clean(unit.get("dealer") if isinstance(unit, dict) else getattr(unit, "dealer", ""))
+		dealer_found = (
+			unit.get("dealer_found") if isinstance(unit, dict) else getattr(unit, "dealer_found", False)
+		)
+		dealer_status = (
+			unit.get("dealer_status") if isinstance(unit, dict) else getattr(unit, "dealer_status", "")
+		)
+		appointed = unit.get("appointed") if isinstance(unit, dict) else getattr(unit, "appointed", False)
+		claim = clean(unit.get("claim") if isinstance(unit, dict) else getattr(unit, "claim", ""))
+		claim_found = (
+			unit.get("claim_found") if isinstance(unit, dict) else getattr(unit, "claim_found", True)
+		)
+		claim_dealer = clean(
+			unit.get("claim_dealer") if isinstance(unit, dict) else getattr(unit, "claim_dealer", "")
+		)
+		claim_chassis = clean(
+			unit.get("claim_chassis") if isinstance(unit, dict) else getattr(unit, "claim_chassis", "")
+		)
+		unit_status = clean(
+			unit.get("unit_status") if isinstance(unit, dict) else getattr(unit, "unit_status", "")
+		)
+		if not chassis:
+			raise PrincipalError("Chassis is required.")
+		if chassis in seen:
+			raise PrincipalError("This chassis is already on that campaign.")
+		seen.add(chassis)
+		if not dealer:
+			raise PrincipalError("Dealer is required.")
+		if not dealer_found:
+			raise PrincipalError("Dealer was not found.")
+		require_active_dealer(dealer_status)
+		if not appointed:
+			raise PrincipalError("The dealer is not appointed for that make.")
+		if unit_status and unit_status not in UNIT_STATUSES:
+			raise PrincipalError("Unit status must be Open or Claimed.")
+		if claim:
+			if not claim_found:
+				raise PrincipalError("Network Warranty Claim was not found.")
+			if claim_dealer != dealer or claim_chassis != chassis:
+				raise PrincipalError("The claim must name the same dealer and chassis.")
+		elif unit_status == "Claimed":
+			raise PrincipalError("A claimed chassis needs a Network Warranty Claim.")
+	return clean(campaign_code), clean(title)
 
 
 def inspect_import_headers(headers):

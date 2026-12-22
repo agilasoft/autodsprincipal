@@ -8,7 +8,7 @@ Dealer Mgt holds every dealer-related record and the AutoDS integration:
 - Retail Delivery Report, Network Warranty Claim, Intake Batch
 - AutoDS Export and Dealer Connection
 
-The Principal module is the dashboard only. Capture for Off AutoDS dealers stays staff entry or file import. Secrets stay off Network Dealer.
+The Dealers module is the dashboard only. Capture for Off AutoDS dealers stays staff entry or file import. Secrets stay off Network Dealer.
 
 ## Installation
 

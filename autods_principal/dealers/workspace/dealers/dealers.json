@@ -1,7 +1,7 @@
 {
  "app": "autods_principal",
  "charts": [],
- "content": "[{\"id\": \"pr_h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Principal</b></span>\", \"col\": 12}}, {\"id\": \"pr_s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Claims Awaiting Decision\", \"col\": 3}}, {\"id\": \"pr_s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Warranty Claim\", \"col\": 3}}, {\"id\": \"pr_s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Retail Deliveries\", \"col\": 3}}, {\"id\": \"pr_s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dealer Connection\", \"col\": 3}}, {\"id\": \"pr_h2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Records</b></span>\", \"col\": 12}}, {\"id\": \"pr_c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Network\", \"col\": 3}}, {\"id\": \"pr_c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Deliveries\", \"col\": 3}}, {\"id\": \"pr_c3\", \"type\": \"card\", \"data\": {\"card_name\": \"Warranty\", \"col\": 3}}, {\"id\": \"pr_c4\", \"type\": \"card\", \"data\": {\"card_name\": \"Intake\", \"col\": 3}}]",
+ "content": "[{\"id\": \"pr_h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Dealers</b></span>\", \"col\": 12}}, {\"id\": \"pr_s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Claims Awaiting Decision\", \"col\": 3}}, {\"id\": \"pr_s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Warranty Claim\", \"col\": 3}}, {\"id\": \"pr_s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Retail Deliveries\", \"col\": 3}}, {\"id\": \"pr_s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dealer Connection\", \"col\": 3}}, {\"id\": \"pr_h2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Records</b></span>\", \"col\": 12}}, {\"id\": \"pr_c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Network\", \"col\": 3}}, {\"id\": \"pr_c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Deliveries\", \"col\": 3}}, {\"id\": \"pr_c3\", \"type\": \"card\", \"data\": {\"card_name\": \"Warranty\", \"col\": 3}}, {\"id\": \"pr_c4\", \"type\": \"card\", \"data\": {\"card_name\": \"Intake\", \"col\": 3}}]",
  "creation": "2026-12-22 00:00:00",
  "custom_blocks": [],
  "docstatus": 0,
@@ -10,7 +10,7 @@
  "icon": "building",
  "idx": 0,
  "is_hidden": 0,
- "label": "Principal",
+ "label": "Dealers",
  "links": [
   {
    "hidden": 0,
@@ -159,10 +159,10 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-22 16:30:00",
+ "modified": "2026-12-22 16:45:00",
  "modified_by": "Administrator",
- "module": "Principal",
- "name": "Principal",
+ "module": "Dealers",
+ "name": "Dealers",
  "number_cards": [],
  "owner": "Administrator",
  "public": 1,
@@ -200,6 +200,6 @@
   }
  ],
  "standard": 1,
- "title": "Principal",
+ "title": "Dealers",
  "type": "Workspace"
 }

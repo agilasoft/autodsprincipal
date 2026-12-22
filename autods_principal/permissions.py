@@ -1,7 +1,7 @@
 # Copyright (c) 2026, Agilasoft Technologies Inc. and contributors
 # For license information, please see license.txt
 
-"""Row access for dealer-network documents.
+"""Row access for Dealer Mgt documents.
 
 First-slice principal staff see every dealer. A user with none of those roles
 sees no dealer row. Later dealer-scoped users stay behind this same gate.

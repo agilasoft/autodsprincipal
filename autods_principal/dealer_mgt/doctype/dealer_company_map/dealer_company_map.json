@@ -1,0 +1,38 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "remote_company",
+  "site_identifier"
+ ],
+ "fields": [
+  {
+   "fieldname": "remote_company",
+   "fieldtype": "Data",
+   "label": "Remote Company",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "site_identifier",
+   "fieldtype": "Data",
+   "label": "Site Identifier",
+   "in_list_view": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-21 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Dealer Mgt",
+ "name": "Dealer Company Map",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "istable": 1,
+ "editable_grid": 1
+}

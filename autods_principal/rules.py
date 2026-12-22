@@ -77,9 +77,7 @@ def require_active_dealer(status):
 		raise PrincipalError("A Suspended or Ended dealer cannot receive a new fact.")
 
 
-def evaluate_appointment(
-	*, dealer, dealer_found, make, make_found, start_date, end_date, duplicate=False
-):
+def evaluate_appointment(*, dealer, dealer_found, make, make_found, start_date, end_date, duplicate=False):
 	if not clean(dealer):
 		raise PrincipalError("Dealer is required.")
 	if not dealer_found:

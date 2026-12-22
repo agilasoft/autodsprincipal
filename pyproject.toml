@@ -3,7 +3,7 @@ name = "autods_principal"
 authors = [
     { name = "Agilasoft Technologies Inc.", email = "info@agilasoft.com"}
 ]
-description = "Principal dealer-network app for AutoDS."
+description = "Principal Dealer Mgt app for AutoDS."
 requires-python = ">=3.10"
 readme = "README.md"
 dynamic = ["version"]

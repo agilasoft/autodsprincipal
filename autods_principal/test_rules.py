@@ -159,9 +159,7 @@ class TestRules(unittest.TestCase):
 				is_new=False,
 			)
 		)
-		self.assertFalse(
-			appointment_is_duplicate(existing_name=None, current_name="DMA-D1-TOY", is_new=True)
-		)
+		self.assertFalse(appointment_is_duplicate(existing_name=None, current_name="DMA-D1-TOY", is_new=True))
 		with self.assertRaises(PrincipalError) as raised:
 			evaluate_appointment(
 				dealer="D1",

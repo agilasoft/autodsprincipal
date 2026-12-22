@@ -76,6 +76,14 @@ class TestPrincipalModule(unittest.TestCase):
 		)
 		links = {item.get("link_to") for item in sidebar["items"]}
 		self.assertIn("Dealer Connection", links)
+		self.assertIn("Claims Awaiting Decision", links)
+		workspace = json.loads(
+			(ROOT / "principal" / "workspace" / "principal" / "principal.json").read_text(encoding="utf-8")
+		)
+		cards = [row["label"] for row in workspace["links"] if row["type"] == "Card Break"]
+		self.assertEqual(cards, ["Network", "Deliveries", "Warranty", "Intake"])
+		icon = json.loads((ROOT / "desktop_icon" / "principal.json").read_text(encoding="utf-8"))
+		self.assertEqual(icon["logo_url"], "/assets/autods_principal/images/autods-logo.png")
 
 
 if __name__ == "__main__":

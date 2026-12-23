@@ -1,0 +1,188 @@
+{
+ "app": "autods_principal",
+ "charts": [
+  {
+   "chart_name": "Retail Deliveries",
+   "label": "Retail Deliveries"
+  }
+ ],
+ "content": "[{\"id\": \"pr_h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Principal</b></span>\", \"col\": 12}}, {\"id\": \"pr_n1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Network Dealers\", \"col\": 3}}, {\"id\": \"pr_n2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Dealer Connections\", \"col\": 3}}, {\"id\": \"pr_n3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Retail Deliveries\", \"col\": 3}}, {\"id\": \"pr_n4\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Claims Awaiting Decision\", \"col\": 3}}, {\"id\": \"pr_c0\", \"type\": \"chart\", \"data\": {\"chart_name\": \"Retail Deliveries\", \"col\": 12}}, {\"id\": \"pr_s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Principal Dashboard\", \"col\": 3}}, {\"id\": \"pr_s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Principal Network\", \"col\": 3}}, {\"id\": \"pr_s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Principal Support\", \"col\": 3}}, {\"id\": \"pr_s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dealer Connection\", \"col\": 3}}, {\"id\": \"pr_h2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Overview</b></span>\", \"col\": 12}}, {\"id\": \"pr_k1\", \"type\": \"card\", \"data\": {\"card_name\": \"Dashboards\", \"col\": 4}}, {\"id\": \"pr_k2\", \"type\": \"card\", \"data\": {\"card_name\": \"Network\", \"col\": 4}}, {\"id\": \"pr_k3\", \"type\": \"card\", \"data\": {\"card_name\": \"Support\", \"col\": 4}}]",
+ "creation": "2026-12-23 09:00:00",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "hide_custom": 0,
+ "icon": "layout-dashboard",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Principal",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Dashboards",
+   "link_count": 3,
+   "link_type": "Dashboard",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Principal",
+   "link_count": 0,
+   "link_to": "Principal",
+   "link_type": "Dashboard",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Principal Network",
+   "link_count": 0,
+   "link_to": "Principal Network",
+   "link_type": "Dashboard",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Principal Support",
+   "link_count": 0,
+   "link_to": "Principal Support",
+   "link_type": "Dashboard",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Network",
+   "link_count": 3,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Network Dealer",
+   "link_count": 0,
+   "link_to": "Network Dealer",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Dealer Connection",
+   "link_count": 0,
+   "link_to": "Dealer Connection",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Retail Deliveries",
+   "link_count": 0,
+   "link_to": "Retail Deliveries",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Support",
+   "link_count": 2,
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Network Warranty Claim",
+   "link_count": 0,
+   "link_to": "Network Warranty Claim",
+   "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "Claims Awaiting Decision",
+   "link_count": 0,
+   "link_to": "Claims Awaiting Decision",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-12-23 09:00:00",
+ "modified_by": "Administrator",
+ "module": "Principal",
+ "name": "Principal",
+ "number_cards": [
+  {
+   "label": "Network Dealers",
+   "number_card_name": "Network Dealers"
+  },
+  {
+   "label": "Dealer Connections",
+   "number_card_name": "Dealer Connections"
+  },
+  {
+   "label": "Retail Deliveries",
+   "number_card_name": "Retail Deliveries"
+  },
+  {
+   "label": "Claims Awaiting Decision",
+   "number_card_name": "Claims Awaiting Decision"
+  }
+ ],
+ "owner": "Administrator",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 1.0,
+ "shortcuts": [
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Principal Dashboard",
+   "link_to": "Principal",
+   "type": "Dashboard"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Principal Network",
+   "link_to": "Principal Network",
+   "type": "Dashboard"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Principal Support",
+   "link_to": "Principal Support",
+   "type": "Dashboard"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "List",
+   "label": "Dealer Connection",
+   "link_to": "Dealer Connection",
+   "type": "DocType"
+  }
+ ],
+ "standard": 1,
+ "title": "Principal",
+ "type": "Workspace"
+}

@@ -1,0 +1,35 @@
+{
+ "cards": [
+  {
+   "card": "Network Dealers"
+  },
+  {
+   "card": "Dealer Connections"
+  },
+  {
+   "card": "Retail Deliveries"
+  }
+ ],
+ "charts": [
+  {
+   "chart": "Retail Deliveries",
+   "width": "Full"
+  },
+  {
+   "chart": "Dealers by Participation",
+   "width": "Half"
+  }
+ ],
+ "creation": "2026-12-23 09:00:00",
+ "dashboard_name": "Principal Network",
+ "docstatus": 0,
+ "doctype": "Dashboard",
+ "idx": 0,
+ "is_default": 0,
+ "is_standard": 1,
+ "modified": "2026-12-23 09:00:00",
+ "modified_by": "Administrator",
+ "module": "Principal",
+ "name": "Principal Network",
+ "owner": "Administrator"
+}

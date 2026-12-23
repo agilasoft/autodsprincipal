@@ -8,6 +8,14 @@
   {
    "added": 0,
    "hidden": 0,
+   "icon": "layout-dashboard",
+   "link_to": "Principal",
+   "link_type": "Sidebar",
+   "title": "Principal"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
    "icon": "building",
    "link_to": "Dealers",
    "link_type": "Sidebar",

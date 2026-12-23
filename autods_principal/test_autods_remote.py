@@ -3,9 +3,11 @@
 
 import ast
 import unittest
+from io import BytesIO
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 
-from autods_principal.autods_remote import parse_row_list, redact_secrets, require_https_url
+from autods_principal.autods_remote import parse_row_list, redact_secrets, remote_request, require_https_url
 from autods_principal.rules import PrincipalError
 
 ROOT = Path(__file__).resolve().parent
@@ -45,6 +47,62 @@ class TestAutoDSRemote(unittest.TestCase):
 			redact_secrets("token abc:xyz failed", ("abc", "xyz")),
 			"token [redacted]:[redacted] failed",
 		)
+
+	def test_transient_errors_are_retried(self):
+		calls = {"count": 0}
+
+		class FakeResponse:
+			def read(self):
+				return b'{"message": "dealer.api@example.com"}'
+
+			def __enter__(self):
+				return self
+
+			def __exit__(self, exc_type, exc, tb):
+				return False
+
+		class FakeOpener:
+			def open(self, request, timeout=30):
+				calls["count"] += 1
+				if calls["count"] < 3:
+					raise URLError("temporary failure")
+				return FakeResponse()
+
+		delays = []
+		data = remote_request(
+			{"autods_url": "https://dealer.example", "api_key": "k", "api_secret": "s"},
+			"GET",
+			"/api/method/frappe.auth.get_logged_user",
+			opener=FakeOpener(),
+			sleeper=delays.append,
+		)
+		self.assertEqual(data["message"], "dealer.api@example.com")
+		self.assertEqual(calls["count"], 3)
+		self.assertEqual(len(delays), 2)
+
+	def test_auth_errors_are_not_retried(self):
+		calls = {"count": 0}
+
+		class FakeOpener:
+			def open(self, request, timeout=30):
+				calls["count"] += 1
+				raise HTTPError(
+					"https://dealer.example/api/method/frappe.auth.get_logged_user",
+					401,
+					"auth",
+					hdrs=None,
+					fp=BytesIO(b'{"exc":"auth"}'),
+				)
+
+		with self.assertRaises(PrincipalError):
+			remote_request(
+				{"autods_url": "https://dealer.example", "api_key": "k", "api_secret": "s"},
+				"GET",
+				"/api/method/frappe.auth.get_logged_user",
+				opener=FakeOpener(),
+				sleeper=lambda delay: None,
+			)
+		self.assertEqual(calls["count"], 1)
 
 
 if __name__ == "__main__":

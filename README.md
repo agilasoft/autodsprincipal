@@ -33,10 +33,12 @@ bench --site <site> install-app autods_principal
 
 ## Site setup
 
+The two sites talk over HTTPS with API keys. The full credential, webhook, retry, and logging steps are in `docs/autods-principal-integration.md`.
+
 On the AutoDS dealer site:
 
 1. Create an API user that can read Vehicle Delivery Note and Warranty Claim, write Repair Order, and write Principal Target.
-2. In Principal Settings, set Site Identifier and Dealer Code.
+2. In Principal Settings, set Site Identifier to the dealer hostname and set Dealer Code.
 3. On Principal Connection, set the remote URL to the principal site.
 4. Connect, then turn on Auto Sync.
 
@@ -50,7 +52,7 @@ On the principal site:
 ## Tests
 
 ```bash
-python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_dealer_connectivity
+python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_dealer_connectivity autods_principal.test_site_integration
 ```
 
 These tests do not need a Frappe site.

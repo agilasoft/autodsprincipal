@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -16,6 +17,8 @@ SECRET_MARK = "[redacted]"
 EXPORT_METHOD = "autods.principal_management.principal_export.get_export"
 INBOUND_METHOD = "autods.principal_management.principal_inbound.receive"
 LOGIN_METHOD = "frappe.auth.get_logged_user"
+RETRY_ATTEMPTS = 3
+RETRYABLE_HTTP = {502, 503, 504}
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -61,29 +64,47 @@ def remote_message(data):
 	return data
 
 
-def remote_request(connection, method, path, payload=None, opener=None):
+def retry_delay(attempt):
+	return 0.2 * (attempt + 1)
+
+
+def remote_request(connection, method, path, payload=None, opener=None, sleeper=None):
 	base = require_https_url(connection.get("autods_url"))
 	url = base + path
 	body = None if payload is None else json.dumps(payload).encode("utf-8")
 	token = f"{connection.get('api_key') or ''}:{connection.get('api_secret') or ''}"
-	request = Request(url, data=body, method=method)
-	request.add_header("Authorization", f"token {token}")
-	request.add_header("Accept", "application/json")
-	if body is not None:
-		request.add_header("Content-Type", "application/json")
 	client = opener or build_opener(_NoRedirect)
 	secrets = (connection.get("api_key"), connection.get("api_secret"))
-	try:
-		with client.open(request, timeout=30) as response:
-			raw = response.read().decode("utf-8") or "{}"
-			return json.loads(raw)
-	except PrincipalError:
-		raise
-	except HTTPError as exc:
-		detail = exc.read().decode("utf-8", errors="replace") if exc.fp else str(exc)
-		raise PrincipalError(redact_secrets(detail or str(exc), secrets)) from None
-	except (URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
-		raise PrincipalError(redact_secrets(str(exc), secrets)) from None
+	pause = sleeper or time.sleep
+	last_error = None
+	for attempt in range(RETRY_ATTEMPTS):
+		request = Request(url, data=body, method=method)
+		request.add_header("Authorization", f"token {token}")
+		request.add_header("Accept", "application/json")
+		if body is not None:
+			request.add_header("Content-Type", "application/json")
+		try:
+			with client.open(request, timeout=30) as response:
+				raw = response.read().decode("utf-8") or "{}"
+				return json.loads(raw)
+		except PrincipalError:
+			raise
+		except HTTPError as exc:
+			detail = exc.read().decode("utf-8", errors="replace") if exc.fp else str(exc)
+			last_error = PrincipalError(redact_secrets(detail or str(exc), secrets))
+			if exc.code in RETRYABLE_HTTP and attempt < RETRY_ATTEMPTS - 1:
+				pause(retry_delay(attempt))
+				continue
+			raise last_error from None
+		except json.JSONDecodeError as exc:
+			raise PrincipalError(redact_secrets(str(exc), secrets)) from None
+		except (URLError, TimeoutError, OSError) as exc:
+			last_error = PrincipalError(redact_secrets(str(exc), secrets))
+			if attempt < RETRY_ATTEMPTS - 1:
+				pause(retry_delay(attempt))
+				continue
+			raise last_error from None
+	raise last_error or PrincipalError("The AutoDS site could not be reached.")
 
 
 def logged_user(connection, opener=None):

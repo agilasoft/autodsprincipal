@@ -2,6 +2,8 @@
 
 Manufacturer-side app for AutoDS. This app runs on the principal's own Frappe site. It does not replace dealer AutoDS.
 
+Principal is the overview module. Its workspace shows number cards and a chart. Dashboards named Principal, Principal Network, and Principal Support count dealers, connections, retail deliveries, and claims. Those dashboards read records that stay in Dealers and Support.
+
 Dealers holds dealer network records and the AutoDS integration:
 
 - Network Dealer, Dealer Make Appointment, Principal Target Issue
@@ -19,7 +21,7 @@ Support holds warranty and campaign records:
 
 OEM Setup holds Make and Dealer Mgt Settings. Capture for Off AutoDS dealers stays staff entry or file import. Hourly pull, webhook receive, AutoDS Export apply, and Intake Batch insert draft Retail Delivery Report and draft Network Warranty Claim rows. Staff submit those drafts from Captured Drafts. A delivery in the same AutoDS payload is treated as captured for the matching On AutoDS claim check. Network Dealer stores API Key and API Secret as Password fields. See `docs/dealer-connectivity.md`. Claim decisions stay on Network Warranty Claim.
 
-Desk lists Dealers, OEM Setup, and Support on the module dock, the same way ERPNext lists its modules. Each module keeps its workspace and icon.
+Desk lists Principal, Dealers, OEM Setup, and Support on the module dock, the same way ERPNext lists its modules. Each module keeps its workspace and icon. The ping and receive_export methods stay on `autods_principal.dealers.integration`. `autods_principal.principal.integration` re-exports them for the published webhook path. Dealer Connection stays in Dealers.
 
 ## Installation
 

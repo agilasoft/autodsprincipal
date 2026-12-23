@@ -76,7 +76,7 @@ class TestPrincipalModule(unittest.TestCase):
 
 	def test_dealers_oem_setup_and_support_modules(self):
 		modules = (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines()
-		self.assertEqual(modules, ["Dealers", "OEM Setup", "Support"])
+		self.assertEqual(modules, ["Principal", "Dealers", "OEM Setup", "Support"])
 		dock = json.loads(
 			(ROOT / "dock" / "autods_principal" / "autods_principal.json").read_text(encoding="utf-8")
 		)
@@ -86,6 +86,7 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertEqual(
 			[(item["title"], item["link_to"], item["link_type"], item["icon"]) for item in dock["items"]],
 			[
+				("Principal", "Principal", "Sidebar", "layout-dashboard"),
 				("Dealers", "Dealers", "Sidebar", "building"),
 				("OEM Setup", "OEM Setup", "Sidebar", "settings"),
 				("Support", "Support", "Sidebar", "shield-check"),
@@ -141,7 +142,7 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertEqual(icon["label"], "Dealers")
 		self.assertEqual(icon["link_to"], "Dealers")
 		self.assertEqual(icon["logo_url"], "/assets/autods_principal/images/autods-logo.png")
-		self.assertFalse((ROOT / "desktop_icon" / "principal.json").exists())
+		self.assertTrue((ROOT / "desktop_icon" / "principal.json").exists())
 		settings = json.loads(
 			(
 				ROOT
@@ -261,6 +262,108 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertIn("Dealers", (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines())
 		self.assertNotIn("Dealer Network", (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines())
 		self.assertNotIn("Dealer Mgt", (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines())
+
+	def test_principal_module_and_dashboards(self):
+		workspace = json.loads(
+			(ROOT / "principal" / "workspace" / "principal" / "principal.json").read_text(encoding="utf-8")
+		)
+		self.assertEqual(workspace["title"], "Principal")
+		self.assertEqual(workspace["module"], "Principal")
+		self.assertIn("<b>Principal</b>", workspace["content"])
+		self.assertIn("Network Dealers", workspace["content"])
+		self.assertIn("Dealer Connections", workspace["content"])
+		self.assertEqual(
+			[row["number_card_name"] for row in workspace["number_cards"]],
+			[
+				"Network Dealers",
+				"Dealer Connections",
+				"Retail Deliveries",
+				"Claims Awaiting Decision",
+			],
+		)
+		workspace_links = {row.get("link_to") for row in workspace["links"]}
+		self.assertIn("Principal", workspace_links)
+		self.assertIn("Principal Network", workspace_links)
+		self.assertIn("Principal Support", workspace_links)
+		self.assertIn("Dealer Connection", workspace_links)
+		sidebar = json.loads(
+			(ROOT / "principal" / "sidebar" / "principal" / "principal.json").read_text(encoding="utf-8")
+		)
+		self.assertEqual(sidebar["title"], "Principal")
+		self.assertEqual(sidebar["module"], "Principal")
+		sidebar_links = {item.get("link_to") for item in sidebar["items"]}
+		self.assertIn("Principal", sidebar_links)
+		self.assertIn("Principal Network", sidebar_links)
+		self.assertIn("Principal Support", sidebar_links)
+		self.assertIn("Dealer Connection", sidebar_links)
+		self.assertTrue(all(item.get("icon") for item in sidebar["items"]))
+		icon = json.loads((ROOT / "desktop_icon" / "principal.json").read_text(encoding="utf-8"))
+		self.assertEqual(icon["label"], "Principal")
+		self.assertEqual(icon["link_to"], "Principal")
+		for name, folder in (
+			("Principal", "principal"),
+			("Principal Network", "principal_network"),
+			("Principal Support", "principal_support"),
+		):
+			dashboard = json.loads(
+				(
+					ROOT / "principal" / "principal_dashboard" / folder / f"{folder}.json"
+				).read_text(encoding="utf-8")
+			)
+			self.assertEqual(dashboard["doctype"], "Dashboard")
+			self.assertEqual(dashboard["name"], name)
+			self.assertEqual(dashboard["module"], "Principal")
+			self.assertTrue(dashboard["cards"])
+			self.assertTrue(dashboard["charts"])
+		for folder in (
+			"network_dealers",
+			"dealer_connections",
+			"retail_deliveries",
+			"claims_awaiting_decision",
+		):
+			card = json.loads(
+				(ROOT / "principal" / "number_card" / folder / f"{folder}.json").read_text(encoding="utf-8")
+			)
+			self.assertEqual(card["doctype"], "Number Card")
+			self.assertEqual(card["module"], "Principal")
+			self.assertEqual(card["function"], "Count")
+		for folder in (
+			"retail_deliveries",
+			"warranty_claims",
+			"dealers_by_participation",
+			"claims_by_decision",
+		):
+			chart = json.loads(
+				(ROOT / "principal" / "dashboard_chart" / folder / f"{folder}.json").read_text(
+					encoding="utf-8"
+				)
+			)
+			self.assertEqual(chart["doctype"], "Dashboard Chart")
+			self.assertEqual(chart["module"], "Principal")
+		dealers_workspace = json.loads(
+			(ROOT / "dealers" / "workspace" / "dealers" / "dealers.json").read_text(encoding="utf-8")
+		)
+		self.assertEqual(dealers_workspace["module"], "Dealers")
+		self.assertTrue((ROOT / "oem_setup" / "workspace" / "oem_setup" / "oem_setup.json").exists())
+		self.assertTrue((ROOT / "support" / "workspace" / "support" / "support.json").exists())
+		self.assertFalse((ROOT / "principal" / "doctype").exists())
+		connection = json.loads(
+			(ROOT / "dealers" / "doctype" / "dealer_connection" / "dealer_connection.json").read_text(
+				encoding="utf-8"
+			)
+		)
+		self.assertEqual(connection["module"], "Dealers")
+
+	def test_principal_rename_patch_keeps_the_principal_module(self):
+		source = (ROOT / "patches" / "rename_principal_to_dealers.py").read_text(encoding="utf-8")
+		self.assertIn('OLD = "Principal"', source)
+		self.assertIn('NEW = "Dealers"', source)
+		self.assertNotIn("frappe.rename_doc", source)
+		self.assertNotIn("delete_doc", source)
+		self.assertIn("Principal", (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines())
+		self.assertIn("Dealers", (ROOT / "modules.txt").read_text(encoding="utf-8").splitlines())
+		install = (ROOT / "install.py").read_text(encoding="utf-8")
+		self.assertIn("rename_principal_to_dealers", install)
 
 
 if __name__ == "__main__":

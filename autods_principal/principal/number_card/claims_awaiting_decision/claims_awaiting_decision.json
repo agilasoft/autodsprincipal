@@ -1,0 +1,19 @@
+{
+ "creation": "2026-12-23 09:00:00",
+ "docstatus": 0,
+ "doctype": "Number Card",
+ "document_type": "Network Warranty Claim",
+ "filters_json": "[[\"Network Warranty Claim\", \"docstatus\", \"=\", 1], [\"Network Warranty Claim\", \"decision\", \"=\", \"\"]]",
+ "function": "Count",
+ "idx": 0,
+ "is_public": 1,
+ "is_standard": 1,
+ "label": "Claims Awaiting Decision",
+ "modified": "2026-12-23 09:00:00",
+ "modified_by": "Administrator",
+ "module": "Principal",
+ "name": "Claims Awaiting Decision",
+ "owner": "Administrator",
+ "show_percentage_stats": 0,
+ "type": "Document Type"
+}

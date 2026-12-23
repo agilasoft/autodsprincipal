@@ -106,7 +106,7 @@ POST bodies are JSON.
 6. Use Connect on that row.
 7. Turn on Auto Sync only after Connect succeeds.
 
-Connect must log in and receive a successful principal ping. A Principal app site does not provide an ERPNext Company record. If Connect still requires Company on the principal site, the dealer app has not yet received the matching AutoDS fix.
+Connect must log in and receive a successful principal ping. A Principal app site does not provide an ERPNext Company record. After the matching AutoDS update, Connect skips the Company lookup when the ping identifies `autods_principal`. Other remotes still need Company. AutoDS then treats a receive with rejected rows as Failed so Auto Sync can retry. Temporary HTTPS failures retry on both sites.
 
 ## Configure the Principal site
 
@@ -133,7 +133,7 @@ Hourly jobs then continue without a person:
 
 Principal receive and pull insert drafts. They do not submit. A second send of the same dealer document name is ignored.
 
-A claim is accepted only after the matching delivery for that chassis is already captured. If AutoDS sends a claim first, Principal rejects that row. After this change, Principal fails the webhook when any row is rejected, keeps rows that were already accepted, and writes Dealer Sync Log. AutoDS can then retry.
+A claim is accepted only after the matching delivery for that chassis is already captured. If AutoDS sends a claim first, Principal rejects that row. Principal fails the webhook when any row is rejected, keeps rows that were already accepted, and writes Dealer Sync Log. AutoDS can then retry. After the matching AutoDS update, a claim send also includes the matching submitted delivery when that delivery exists.
 
 Dealer Sync Log records Connect, Pull, inbound receive, and write-back. API secrets are redacted.
 

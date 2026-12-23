@@ -259,10 +259,22 @@ class TestSiteIntegration(unittest.TestCase):
 			self.skipTest("AutoDS app is not available")
 		if autods_path not in sys.path:
 			sys.path.insert(0, autods_path)
-		from autods.principal_management.principal_export_rules import export_payload
+		from autods.principal_management.principal_export_rules import (
+			PING_METHOD,
+			export_payload,
+		)
 		from autods.principal_management.principal_remote import logged_user as autods_login
 		from autods.principal_management.principal_remote import remote_company_exists, remote_request
 		from autods.principal_management.principal_sync_rules import PrincipalSyncError
+
+		try:
+			from autods.principal_management.principal_export_rules import (
+				connect_requires_remote_company,
+				require_accepted_receive,
+			)
+		except ImportError:
+			connect_requires_remote_company = None
+			require_accepted_receive = None
 
 		conn = {
 			"remote_url": "https://127.0.0.1:8443",
@@ -271,10 +283,12 @@ class TestSiteIntegration(unittest.TestCase):
 			"remote_company": "Principal Motors",
 		}
 		self.assertEqual(autods_login(conn), "principal.api@example.com")
-		ping = remote_request(conn, "GET", "/api/method/autods_principal.principal.integration.ping")
+		ping = remote_request(conn, "GET", f"/api/method/{PING_METHOD}")
 		self.assertEqual(ping["message"]["app"], "autods_principal")
-		# Principal has no Company DocType. Current AutoDS Connect still requires it.
+		# Principal has no Company DocType. Updated AutoDS Connect skips that lookup.
 		self.assertFalse(remote_company_exists(conn))
+		if connect_requires_remote_company:
+			self.assertFalse(connect_requires_remote_company(ping))
 		delivery = {
 			"name": "VDN-1",
 			"docstatus": 1,
@@ -301,6 +315,8 @@ class TestSiteIntegration(unittest.TestCase):
 			"/api/method/autods_principal.principal.integration.receive_export",
 			export_payload(site_identifier="dealer.test", dealer="AM", deliveries=[delivery], claims=[]),
 		)
+		if require_accepted_receive:
+			require_accepted_receive(sent)
 		self.assertEqual(sent["message"]["accepted"], 1)
 		again = remote_request(
 			conn,
@@ -308,6 +324,8 @@ class TestSiteIntegration(unittest.TestCase):
 			"/api/method/autods_principal.principal.integration.receive_export",
 			export_payload(site_identifier="dealer.test", dealer="AM", deliveries=[delivery], claims=[]),
 		)
+		if require_accepted_receive:
+			require_accepted_receive(again)
 		self.assertEqual(again["message"]["rejected"], 0)
 		self.assertEqual(len(PRINCIPAL.deliveries), 1)
 		PRINCIPAL.deliveries.clear()

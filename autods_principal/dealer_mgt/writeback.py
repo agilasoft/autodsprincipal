@@ -8,6 +8,7 @@ from frappe import _
 
 from autods_principal.autods_remote import post_inbound, redact_secrets
 from autods_principal.dealer_mgt.lookup import connection_for_dealer, dealer_row
+from autods_principal.dealer_mgt.sync_log import write_sync_log
 from autods_principal.rules import PrincipalError, clean
 
 DECISIONS = ("Accepted", "Partial", "Rejected")
@@ -29,6 +30,8 @@ def push_decision(claim):
 			"dealer_document_reference": reference,
 			"decision": decision,
 		},
+		document_type="Network Warranty Claim",
+		local_name=claim.name,
 	)
 
 
@@ -43,10 +46,12 @@ def push_target(issue):
 			"vehicle_make": clean(issue.make),
 			"quantity": issue.quantity,
 		},
+		document_type="Principal Target Issue",
+		local_name=issue.name,
 	)
 
 
-def _post(dealer, payload):
+def _post(dealer, payload, *, document_type, local_name):
 	connection = connection_for_dealer(dealer)
 	if not connection or not connection.enabled:
 		frappe.throw(_("Dealer Connection was not found for this dealer."))
@@ -56,5 +61,24 @@ def _post(dealer, payload):
 	)
 	try:
 		post_inbound(connection.connection_payload(), payload)
+		write_sync_log(
+			direction="Out",
+			dealer=dealer,
+			document_type=document_type,
+			local_name=local_name,
+			outcome="Success",
+			message="Wrote {0}.".format(payload.get("kind")),
+			secrets=secrets,
+		)
 	except PrincipalError as exc:
-		frappe.throw(_(redact_secrets(str(exc), secrets)))
+		message = redact_secrets(str(exc), secrets)
+		write_sync_log(
+			direction="Out",
+			dealer=dealer,
+			document_type=document_type,
+			local_name=local_name,
+			outcome="Failed",
+			message=message,
+			secrets=secrets,
+		)
+		frappe.throw(_(message))

@@ -8,6 +8,7 @@ from frappe.model.document import Document
 from autods_principal.autods_remote import fetch_export, logged_user, redact_secrets, require_https_url
 from autods_principal.dealer_mgt.autods_apply import apply_rows
 from autods_principal.dealer_mgt.lookup import dealer_row
+from autods_principal.dealer_mgt.sync_log import mark_successful_sync, write_sync_log
 from autods_principal.rules import PrincipalError, clean
 
 
@@ -50,12 +51,30 @@ class DealerConnection(Document):
 			self.last_connect_ok = 1
 			self.last_connect_message = "Connected."
 			self.save()
+			write_sync_log(
+				direction="Connect",
+				dealer=self.dealer,
+				document_type="Dealer Connection",
+				local_name=self.name,
+				outcome="Success",
+				message="Connected as {0}.".format(user),
+				secrets=secrets,
+			)
 			return "Connected."
 		except PrincipalError as exc:
 			message = redact_secrets(str(exc), secrets)
 			self.last_connect_ok = 0
 			self.last_connect_message = message
 			self.save()
+			write_sync_log(
+				direction="Connect",
+				dealer=self.dealer,
+				document_type="Dealer Connection",
+				local_name=self.name,
+				outcome="Failed",
+				message=message,
+				secrets=secrets,
+			)
 			frappe.throw(_(message))
 
 	@frappe.whitelist()
@@ -68,6 +87,37 @@ class DealerConnection(Document):
 				raise PrincipalError("The Dealer Connection is not enabled.")
 			export = fetch_export(payload)
 			result = apply_rows(self.dealer, export, allow_empty=True, idempotent=True)
+			if result.get("rejected"):
+				write_sync_log(
+					direction="Pull",
+					dealer=self.dealer,
+					document_type="Dealer Connection",
+					local_name=self.name,
+					outcome="Failed",
+					message="Accepted {0}, rejected {1}.".format(result.get("accepted"), result.get("rejected")),
+					secrets=secrets,
+				)
+			else:
+				write_sync_log(
+					direction="Pull",
+					dealer=self.dealer,
+					document_type="Dealer Connection",
+					local_name=self.name,
+					outcome="Success",
+					message="Accepted {0} of {1}.".format(result.get("accepted"), result.get("row_count")),
+					secrets=secrets,
+				)
+				mark_successful_sync(self.dealer)
 			return result
 		except PrincipalError as exc:
-			frappe.throw(_(redact_secrets(str(exc), secrets)))
+			message = redact_secrets(str(exc), secrets)
+			write_sync_log(
+				direction="Pull",
+				dealer=self.dealer,
+				document_type="Dealer Connection",
+				local_name=self.name,
+				outcome="Failed",
+				message=message,
+				secrets=secrets,
+			)
+			frappe.throw(_(message))

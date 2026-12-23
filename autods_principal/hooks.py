@@ -39,6 +39,7 @@ permission_query_conditions = {
 	"Intake Batch": "autods_principal.permissions.dealer_document_query",
 	"AutoDS Export": "autods_principal.permissions.dealer_document_query",
 	"Dealer Connection": "autods_principal.permissions.dealer_document_query",
+	"Dealer Sync Log": "autods_principal.permissions.dealer_document_query",
 }
 
 has_permission = {
@@ -51,6 +52,7 @@ has_permission = {
 	"Intake Batch": "autods_principal.permissions.has_dealer_permission",
 	"AutoDS Export": "autods_principal.permissions.has_dealer_permission",
 	"Dealer Connection": "autods_principal.permissions.has_dealer_permission",
+	"Dealer Sync Log": "autods_principal.permissions.has_dealer_permission",
 }
 
 user_data_fields = [

@@ -7,15 +7,17 @@ Dealers holds dealer network records and the AutoDS integration:
 - Network Dealer, Dealer Make Appointment, Principal Target Issue
 - Retail Delivery Report, Intake Batch
 - AutoDS Export and Dealer Connection
+- Captured Drafts, the queue that submits captured delivery drafts
 - Native API Connection fields on Network Dealer, used to test a dealer site
 
 Support holds warranty and campaign records:
 
 - Network Warranty Claim, including decision and failed-part return
 - Claims Awaiting Decision
+- Captured Drafts, the same queue for submitting captured claim drafts
 - Recall and Bulletin, a campaign population across dealers
 
-OEM Setup holds Make and Dealer Mgt Settings. Capture for Off AutoDS dealers stays staff entry or file import. Network Dealer stores API Key and API Secret as Password fields. See `docs/dealer-connectivity.md`. Claim decisions stay on Network Warranty Claim.
+OEM Setup holds Make and Dealer Mgt Settings. Capture for Off AutoDS dealers stays staff entry or file import. Hourly pull, webhook receive, AutoDS Export apply, and Intake Batch insert draft Retail Delivery Report and draft Network Warranty Claim rows. Staff submit those drafts from Captured Drafts. A delivery in the same AutoDS payload is treated as captured for the matching On AutoDS claim check. Network Dealer stores API Key and API Secret as Password fields. See `docs/dealer-connectivity.md`. Claim decisions stay on Network Warranty Claim.
 
 Desk lists Dealers, OEM Setup, and Support on the module dock, the same way ERPNext lists its modules. Each module keeps its workspace and icon.
 

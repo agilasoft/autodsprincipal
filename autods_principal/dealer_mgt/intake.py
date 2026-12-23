@@ -10,8 +10,8 @@ import frappe
 from frappe import _
 
 from autods_principal.dealer_mgt.lookup import (
-	accepted_delivery,
 	appointment_covers_date,
+	captured_delivery,
 	dealer_row,
 	delivery_duplicate,
 )
@@ -117,7 +117,7 @@ def _accept_row(batch, row):
 			failure_date=failure_date,
 			odometer=odometer,
 			decision="",
-			accepted_delivery=accepted_delivery(batch.dealer, chassis),
+			accepted_delivery=captured_delivery(batch.dealer, chassis),
 			status="Draft",
 			docstatus=0,
 			submitting=False,

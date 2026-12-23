@@ -1,7 +1,7 @@
 {
  "app": "autods_principal",
  "charts": [],
- "content": "[{\"id\": \"pr_h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Dealers</b></span>\", \"col\": 12}}, {\"id\": \"pr_s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Retail Deliveries\", \"col\": 3}}, {\"id\": \"pr_s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dealer Connection\", \"col\": 3}}, {\"id\": \"pr_s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Dealer\", \"col\": 3}}, {\"id\": \"pr_s6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Intake Batch\", \"col\": 3}}, {\"id\": \"pr_h2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Records</b></span>\", \"col\": 12}}, {\"id\": \"pr_c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Network\", \"col\": 4}}, {\"id\": \"pr_c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Deliveries\", \"col\": 4}}, {\"id\": \"pr_c4\", \"type\": \"card\", \"data\": {\"card_name\": \"Intake\", \"col\": 4}}]",
+ "content": "[{\"id\": \"pr_h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Dealers</b></span>\", \"col\": 12}}, {\"id\": \"pr_s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Retail Deliveries\", \"col\": 3}}, {\"id\": \"pr_s7\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Captured Drafts\", \"col\": 3}}, {\"id\": \"pr_s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Dealer Connection\", \"col\": 3}}, {\"id\": \"pr_s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Dealer\", \"col\": 3}}, {\"id\": \"pr_s6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Intake Batch\", \"col\": 3}}, {\"id\": \"pr_h2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Records</b></span>\", \"col\": 12}}, {\"id\": \"pr_c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Network\", \"col\": 4}}, {\"id\": \"pr_c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Deliveries\", \"col\": 4}}, {\"id\": \"pr_c4\", \"type\": \"card\", \"data\": {\"card_name\": \"Intake\", \"col\": 4}}]",
  "creation": "2026-12-22 00:00:00",
  "custom_blocks": [],
  "docstatus": 0,
@@ -55,7 +55,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Deliveries",
-   "link_count": 3,
+   "link_count": 4,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -67,6 +67,16 @@
    "link_count": 0,
    "link_to": "Retail Delivery Report",
    "link_type": "DocType",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Captured Drafts",
+   "link_count": 0,
+   "link_to": "captured-drafts",
+   "link_type": "Page",
    "onboard": 0,
    "type": "Link"
   },
@@ -137,6 +147,13 @@
    "label": "Retail Deliveries",
    "link_to": "Retail Deliveries",
    "type": "Report"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Captured Drafts",
+   "link_to": "captured-drafts",
+   "type": "Page"
   },
   {
    "color": "Grey",

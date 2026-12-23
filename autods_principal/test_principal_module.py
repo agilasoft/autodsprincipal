@@ -108,6 +108,7 @@ class TestPrincipalModule(unittest.TestCase):
 		links = {item.get("link_to") for item in sidebar["items"]}
 		self.assertIn("Dealer Connection", links)
 		self.assertIn("Network Dealer", links)
+		self.assertIn("captured-drafts", links)
 		self.assertNotIn("Claims Awaiting Decision", links)
 		self.assertNotIn("Network Warranty Claim", links)
 		self.assertNotIn("Recall and Bulletin", links)
@@ -133,6 +134,7 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertEqual(cards, ["Network", "Deliveries", "Intake"])
 		workspace_links = {row.get("link_to") for row in workspace["links"]}
 		self.assertIn("Network Dealer", workspace_links)
+		self.assertIn("captured-drafts", workspace_links)
 		self.assertNotIn("Network Warranty Claim", workspace_links)
 		self.assertNotIn("Claims Awaiting Decision", workspace_links)
 		icon = json.loads((ROOT / "desktop_icon" / "dealers.json").read_text(encoding="utf-8"))
@@ -208,6 +210,7 @@ class TestPrincipalModule(unittest.TestCase):
 		support_links = {item.get("link_to") for item in support_sidebar["items"]}
 		self.assertIn("Network Warranty Claim", support_links)
 		self.assertIn("Claims Awaiting Decision", support_links)
+		self.assertIn("captured-drafts", support_links)
 		self.assertIn("Recall and Bulletin", support_links)
 		self.assertEqual(
 			[item["label"] for item in support_sidebar["items"] if item["type"] == "Section Break"],
@@ -220,6 +223,7 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertEqual(support_workspace["module"], "Support")
 		self.assertIn("<b>Support</b>", support_workspace["content"])
 		self.assertIn("Network Warranty Claim", support_workspace["content"])
+		self.assertIn("Captured Drafts", support_workspace["content"])
 		self.assertIn("Recall and Bulletin", support_workspace["content"])
 		support_cards = [row["label"] for row in support_workspace["links"] if row["type"] == "Card Break"]
 		self.assertEqual(support_cards, ["Warranty", "Campaign"])
@@ -230,6 +234,24 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertIn("autods_principal.patches.move_warranty_to_support", patches)
 		hooks = (ROOT / "hooks.py").read_text(encoding="utf-8")
 		self.assertIn('"Recall and Bulletin"', hooks)
+		apply_source = (ROOT / "dealer_mgt" / "autods_apply.py").read_text(encoding="utf-8")
+		intake_source = (ROOT / "dealer_mgt" / "intake.py").read_text(encoding="utf-8")
+		claim_source = (
+			ROOT / "support" / "doctype" / "network_warranty_claim" / "network_warranty_claim.py"
+		).read_text(encoding="utf-8")
+		self.assertIn("captured_delivery", apply_source)
+		self.assertIn("captured_delivery", intake_source)
+		self.assertIn("captured_delivery", claim_source)
+		self.assertIn("accepted_delivery", claim_source)
+		self.assertTrue((ROOT / "dealers" / "page" / "captured_drafts" / "captured_drafts.json").exists())
+		self.assertTrue((ROOT / "dealer_mgt" / "captured.py").exists())
+		page = json.loads(
+			(ROOT / "dealers" / "page" / "captured_drafts" / "captured_drafts.json").read_text(
+				encoding="utf-8"
+			)
+		)
+		self.assertEqual(page["module"], "Dealers")
+		self.assertEqual(page["title"], "Captured Drafts")
 
 	def test_dealer_network_patch_does_not_rename_module_def(self):
 		source = (ROOT / "patches" / "rename_dealer_network_to_dealer_mgt.py").read_text(encoding="utf-8")

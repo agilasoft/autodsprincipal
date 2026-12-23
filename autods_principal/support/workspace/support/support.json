@@ -1,7 +1,7 @@
 {
  "app": "autods_principal",
  "charts": [],
- "content": "[{\"id\": \"su_h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Support</b></span>\", \"col\": 12}}, {\"id\": \"su_s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Claims Awaiting Decision\", \"col\": 3}}, {\"id\": \"su_s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Warranty Claim\", \"col\": 3}}, {\"id\": \"su_s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Recall and Bulletin\", \"col\": 3}}, {\"id\": \"su_h2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Records</b></span>\", \"col\": 12}}, {\"id\": \"su_c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Warranty\", \"col\": 4}}, {\"id\": \"su_c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Campaign\", \"col\": 4}}]",
+ "content": "[{\"id\": \"su_h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Support</b></span>\", \"col\": 12}}, {\"id\": \"su_s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Claims Awaiting Decision\", \"col\": 3}}, {\"id\": \"su_s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Captured Drafts\", \"col\": 3}}, {\"id\": \"su_s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Network Warranty Claim\", \"col\": 3}}, {\"id\": \"su_s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Recall and Bulletin\", \"col\": 3}}, {\"id\": \"su_h2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Records</b></span>\", \"col\": 12}}, {\"id\": \"su_c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Warranty\", \"col\": 4}}, {\"id\": \"su_c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Campaign\", \"col\": 4}}]",
  "creation": "2026-12-22 18:00:00",
  "custom_blocks": [],
  "docstatus": 0,
@@ -16,7 +16,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "Warranty",
-   "link_count": 2,
+   "link_count": 3,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -38,6 +38,16 @@
    "link_count": 0,
    "link_to": "Claims Awaiting Decision",
    "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Captured Drafts",
+   "link_count": 0,
+   "link_to": "captured-drafts",
+   "link_type": "Page",
    "onboard": 0,
    "type": "Link"
   },
@@ -78,6 +88,13 @@
    "label": "Claims Awaiting Decision",
    "link_to": "Claims Awaiting Decision",
    "type": "Report"
+  },
+  {
+   "color": "Grey",
+   "doc_view": "",
+   "label": "Captured Drafts",
+   "link_to": "captured-drafts",
+   "type": "Page"
   },
   {
    "color": "Grey",

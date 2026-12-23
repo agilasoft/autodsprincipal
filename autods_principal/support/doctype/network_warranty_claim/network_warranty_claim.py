@@ -39,10 +39,19 @@ class NetworkWarrantyClaim(Document):
 		push_decision(self)
 
 	def _evaluate(self, submitting):
-		from autods_principal.dealer_mgt.lookup import accepted_delivery, dealer_row
+		from autods_principal.dealer_mgt.lookup import (
+			accepted_delivery,
+			captured_delivery,
+			dealer_row,
+		)
 		from autods_principal.rules import evaluate_claim
 
 		dealer = dealer_row(self.dealer)
+		delivery_ready = (
+			accepted_delivery(self.dealer, self.chassis)
+			if submitting
+			else captured_delivery(self.dealer, self.chassis)
+		)
 		try:
 			return evaluate_claim(
 				dealer=self.dealer,
@@ -53,7 +62,7 @@ class NetworkWarrantyClaim(Document):
 				failure_date=self.failure_date,
 				odometer=self.odometer,
 				decision=self.decision,
-				accepted_delivery=accepted_delivery(self.dealer, self.chassis),
+				accepted_delivery=delivery_ready,
 				status=self.status,
 				docstatus=self.docstatus,
 				submitting=submitting,

@@ -60,6 +60,22 @@ def accepted_delivery(dealer, chassis):
 	)
 
 
+def captured_delivery(dealer, chassis):
+	"""A draft or submitted delivery for this dealer and chassis.
+
+	Capture inserts drafts. An On AutoDS claim draft may follow that captured
+	delivery. Submit still requires a submitted delivery.
+	"""
+	if not dealer or not chassis:
+		return False
+	return bool(
+		frappe.db.exists(
+			"Retail Delivery Report",
+			{"dealer": dealer, "chassis": chassis, "docstatus": ["<", 2]},
+		)
+	)
+
+
 def existing_autods_delivery(dealer, reference):
 	if not dealer or not reference:
 		return None

@@ -1,0 +1,31 @@
+{
+ "content": null,
+ "creation": "2026-12-23 00:00:00",
+ "doctype": "Page",
+ "modified": "2026-12-23 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Dealers",
+ "name": "captured-drafts",
+ "page_name": "captured-drafts",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Principal Administrator"
+  },
+  {
+   "role": "Principal Network Manager"
+  },
+  {
+   "role": "Principal Warranty"
+  },
+  {
+   "role": "Principal Auditor"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "title": "Captured Drafts"
+}

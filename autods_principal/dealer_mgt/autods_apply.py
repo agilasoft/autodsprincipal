@@ -15,8 +15,8 @@ from autods_principal.autods_contract import (
 	require_autods_dealer,
 )
 from autods_principal.dealer_mgt.lookup import (
-	accepted_delivery,
 	appointment_covers_date,
+	captured_delivery,
 	dealer_row,
 	delivery_duplicate,
 	existing_autods_claim,
@@ -163,7 +163,7 @@ def _accept_claim(dealer_name, dealer, row, *, idempotent):
 			failure_date=mapped["failure_date"],
 			odometer=mapped["odometer"],
 			decision="",
-			accepted_delivery=accepted_delivery(dealer_name, mapped["chassis"]),
+			accepted_delivery=captured_delivery(dealer_name, mapped["chassis"]),
 			status="Draft",
 			docstatus=0,
 			submitting=False,

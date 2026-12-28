@@ -1,0 +1,11 @@
+---
+description: Economical agent usage for this repository
+alwaysApply: true
+---
+
+- Use economical models by default. Do not switch to an expensive model without justification.
+- Read only relevant files. Search before reading whole files.
+- Reuse existing analysis and test results. Avoid repeated scans.
+- Avoid lengthy docs unless requested.
+- Make the smallest effective change. No unrelated refactors.
+- Run targeted tests before full suites. Stop when acceptance criteria are met.

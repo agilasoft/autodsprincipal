@@ -178,6 +178,41 @@ def credentials_bound_to(destination, stored_destination):
 	return bool(current) and bool(bound) and current == bound
 
 
+def next_credential_destination(
+	*,
+	current_endpoint,
+	previous_endpoint="",
+	previous_destination="",
+	key_action=PASSWORD_UNCHANGED,
+	secret_action=PASSWORD_UNCHANGED,
+	key_present=False,
+	secret_present=False,
+):
+	"""Return the destination these credentials are authorized for.
+
+	Rotating one credential is allowed only while the pair is already bound to
+	the current endpoint. Changing the endpoint requires both credentials to be
+	re-entered. A missing stored destination is left empty.
+	"""
+	current = clean(current_endpoint)
+	previous_endpoint = clean(previous_endpoint)
+	previous_destination = clean(previous_destination)
+	if not key_present or not secret_present:
+		return ""
+	both_replaced = key_action == PASSWORD_REPLACED and secret_action == PASSWORD_REPLACED
+	any_replaced = key_action == PASSWORD_REPLACED or secret_action == PASSWORD_REPLACED
+	endpoint_changed = bool(previous_endpoint) and previous_endpoint != current
+	if not previous_endpoint or endpoint_changed:
+		if both_replaced and current:
+			return current
+		return previous_destination
+	if any_replaced:
+		if previous_destination == current or both_replaced:
+			return current
+		return previous_destination
+	return previous_destination
+
+
 def company_map_key(rows):
 	pairs = []
 	for row in rows or ():

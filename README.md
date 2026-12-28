@@ -46,13 +46,13 @@ On the principal site:
 
 1. Create a Network Dealer with Participation On AutoDS and the same Site Identifier.
 2. Create an API user with a receive role: System Manager, Principal Administrator, Principal Network Manager, or Principal Warranty.
-3. Create a Dealer Connection for that dealer. Set the AutoDS URL and the AutoDS API key and secret.
+3. Create a Dealer Connection for that dealer. Set the AutoDS URL and the AutoDS API key and secret. Both credentials must be entered for that URL. After a URL change, re-enter both credentials.
 4. Connect, then Pull Export.
 
 ## Tests
 
 ```bash
-python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_dealer_connectivity autods_principal.test_site_integration autods_principal.test_dealer_migration_db
+python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_dealer_connectivity autods_principal.test_site_integration autods_principal.test_dealer_migration_db autods_principal.test_dealer_connection_db
 ```
 
-These tests do not need a Frappe site, except `test_dealer_migration_db`, which runs only when a local Frappe site is configured. They do not call a live dealer site. See `docs/dealer-connectivity.md`.
+These tests do not need a Frappe site, except `test_dealer_migration_db` and `test_dealer_connection_db`, which run only when `AUTODS_TEST_ENV=1` and a local Frappe site is configured. They refuse production sites and do not call a live dealer site. See `docs/dealer-connectivity.md`.

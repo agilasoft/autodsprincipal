@@ -79,7 +79,7 @@ class DealerClient:
 		self.companies = list(companies or [])
 		self.transport = transport
 		self.resolver = resolver
-		self.credential_destination = clean(credential_destination) or self.site_identifier
+		self.credential_destination = clean(credential_destination)
 
 	@classmethod
 	def from_dealer(cls, dealer, transport=None, resolver=None):
@@ -94,7 +94,7 @@ class DealerClient:
 					"site_identifier": clean(row.get("site_identifier")),
 				}
 			)
-		destination = clean(dealer.get("credential_destination")) or clean(dealer.get("site_identifier"))
+		destination = clean(dealer.get("credential_destination"))
 		return cls(
 			site_identifier=dealer.get("site_identifier"),
 			api_key=key or "",
@@ -111,16 +111,16 @@ class DealerClient:
 
 	def ping(self):
 		data = self._get(PING_PATH, authenticated=False)
-		message = _message(data)
-		if not isinstance(message, str) or clean(message).lower() != "pong":
+		message = _string_message(data, "The dealer ping did not return pong.", "status")
+		if clean(message).lower() != "pong":
 			raise PrincipalError("The dealer ping did not return pong.", "status")
 		return {"ok": 1, "check": "ping", "detail": "pong"}
 
 	def get_logged_user(self):
 		self._require_bound_credentials()
 		data = self._get(LOGGED_USER_PATH, authenticated=True)
-		user = _message(data)
-		if not isinstance(user, str) or not clean(user) or clean(user).lower() == "guest":
+		user = _string_message(data, "The dealer credentials did not authenticate a user.", "auth")
+		if not clean(user) or clean(user).lower() == "guest":
 			raise PrincipalError("The dealer credentials did not authenticate a user.", "auth")
 		return {"ok": 1, "check": "auth", "user": clean(user)}
 
@@ -133,11 +133,13 @@ class DealerClient:
 			raise PrincipalError("A company map site identifier must match the dealer endpoint.", "company_mapping")
 		self._require_bound_credentials()
 		data = self._get(company_resource_path(name), authenticated=True)
-		payload = data.get("data") if isinstance(data, dict) else None
-		remote_name = ""
-		if isinstance(payload, dict):
-			remote_name = clean(payload.get("name"))
-		if remote_name != name:
+		if not isinstance(data, dict):
+			raise PrincipalError("The remote company response was not a JSON object.", "company_mapping")
+		payload = data.get("data")
+		if not isinstance(payload, dict):
+			raise PrincipalError("The remote company was not found on the dealer site.", "company_mapping")
+		remote_name = payload.get("name")
+		if not isinstance(remote_name, str) or clean(remote_name) != name:
 			raise PrincipalError("The remote company was not found on the dealer site.", "company_mapping")
 		return {"ok": 1, "check": "company", "company": name}
 
@@ -203,7 +205,12 @@ class DealerClient:
 			raise PrincipalError("The dealer site redirected to another address.", "redirect")
 		if status != 200:
 			raise PrincipalError("The dealer site returned an unexpected status.", "status")
-		data = parse_json_body(body, self.secrets)
+		try:
+			data = parse_json_body(body)
+		except PrincipalError:
+			raise
+		except Exception:
+			raise PrincipalError("The dealer response was not JSON.", "json") from None
 		if len(body or b"") > MAX_RESPONSE_BYTES:
 			raise PrincipalError("The dealer response exceeded the size limit.", "oversized")
 		return data
@@ -213,6 +220,15 @@ def _message(data):
 	if isinstance(data, dict) and "message" in data:
 		return data.get("message")
 	return data
+
+
+def _string_message(data, error, category):
+	if not isinstance(data, dict) or "message" not in data:
+		raise PrincipalError(error, category)
+	message = data.get("message")
+	if not isinstance(message, str):
+		raise PrincipalError(error, category)
+	return message
 
 
 # Re-export helpers used by existing tests and callers.

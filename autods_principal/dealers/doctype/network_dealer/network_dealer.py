@@ -25,6 +25,7 @@ from autods_principal.rules import (
 	company_map_key,
 	evaluate_dealer,
 	evaluate_dealer_connection,
+	next_credential_destination,
 	password_save_action,
 )
 
@@ -153,17 +154,17 @@ class NetworkDealer(Document):
 		return _stored_password_present(self, field)
 
 	def _next_credential_destination(self, previous, password_actions):
-		replaced = any(action == PASSWORD_REPLACED for action in password_actions.values())
-		removed_all = all(
-			not self._password_will_be_present(field, password_actions) for field in PASSWORD_FIELDS
-		)
-		if removed_all:
+		if clean(self.participation) != ON_AUTODS:
 			return ""
-		if replaced and clean(self.participation) == ON_AUTODS:
-			return clean(self.site_identifier)
-		if previous:
-			return clean(previous.get("credential_destination"))
-		return ""
+		return next_credential_destination(
+			current_endpoint=clean(self.site_identifier),
+			previous_endpoint=clean(previous.get("site_identifier")) if previous else "",
+			previous_destination=clean(previous.get("credential_destination")) if previous else "",
+			key_action=password_actions.get("api_key"),
+			secret_action=password_actions.get("api_secret"),
+			key_present=self._password_will_be_present("api_key", password_actions),
+			secret_present=self._password_will_be_present("api_secret", password_actions),
+		)
 
 	def _require_connection_authorization(self, previous, password_actions):
 		if not _connection_fields_changed(self, previous, password_actions):
@@ -178,8 +179,9 @@ def persist_connection_test(name, revision, snapshot, result, secrets):
 	The row lock is taken after the remote call. Verification and persistence
 	share one transaction. A failed test also turns Enable Integration off.
 	"""
-	frappe.db.sql("select name from `tabNetwork Dealer` where name=%s for update", name)
+	frappe.db.get_value("Network Dealer", name, "name", for_update=True)
 	fresh = frappe.get_doc("Network Dealer", name)
+	fresh.reload()
 	if cint(fresh.connection_revision) != cint(revision) or _connection_snapshot(fresh) != snapshot:
 		stale = {
 			"ok": 0,

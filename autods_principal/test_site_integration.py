@@ -196,11 +196,18 @@ def _free_port():
 	return port
 
 
+class _TLSServer(ThreadingHTTPServer):
+	def get_request(self):
+		sock, addr = self.socket.accept()
+		tls = self.ssl_context.wrap_socket(sock, server_side=True)
+		return tls, addr
+
+
 def _serve(handler, port, cert, key):
-	httpd = ThreadingHTTPServer(("127.0.0.1", port), handler)
+	httpd = _TLSServer(("127.0.0.1", port), handler)
 	ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 	ctx.load_cert_chain(cert, key)
-	httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+	httpd.ssl_context = ctx
 	thread = threading.Thread(target=httpd.serve_forever, daemon=True)
 	thread.start()
 	httpd._thread = thread
@@ -210,7 +217,9 @@ def _serve(handler, port, cert, key):
 def _stop(httpd):
 	if not httpd:
 		return
-	httpd.shutdown()
+	closer = threading.Thread(target=httpd.shutdown, daemon=True)
+	closer.start()
+	closer.join(timeout=2)
 	httpd.server_close()
 	thread = getattr(httpd, "_thread", None)
 	if thread:

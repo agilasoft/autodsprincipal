@@ -46,6 +46,60 @@ class _Handler(BaseHTTPRequestHandler):
 			return
 		if mode == "slow":
 			time.sleep(3)
+		if mode == "drip":
+			body = b'{"message":"pong"}'
+			self.send_response(200)
+			self.send_header("Content-Type", "application/json")
+			self.send_header("Content-Length", str(len(body)))
+			self.end_headers()
+			try:
+				for index in range(len(body)):
+					self.wfile.write(body[index : index + 1])
+					self.wfile.flush()
+					time.sleep(0.35)
+			except (BrokenPipeError, ConnectionResetError, ssl.SSLEOFError, TimeoutError):
+				return
+			return
+		if mode == "conflict-length":
+			body = b'{"message":"pong"}'
+			self.send_response(200)
+			self.send_header("Content-Type", "application/json")
+			self.send_header("Content-Length", str(len(body)))
+			self.send_header("Content-Length", str(len(body) + 4))
+			self.end_headers()
+			self.wfile.write(body)
+			return
+		if mode == "invalid-length":
+			self.wfile.write(
+				b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: abc\r\n\r\n{\"message\":\"pong\"}"
+			)
+			return
+		if mode == "te-and-length":
+			body = b'{"message":"pong"}'
+			self.wfile.write(
+				b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+				b"Transfer-Encoding: chunked\r\n"
+				b"Content-Length: " + str(len(body)).encode("ascii") + b"\r\n\r\n"
+				b"%x\r\n" % len(body) + body + b"\r\n0\r\n\r\n"
+			)
+			return
+		if mode == "redirect":
+			self.send_response(302)
+			self.send_header("Location", "https://other.test/api/method/ping")
+			self.send_header("Content-Length", "0")
+			self.end_headers()
+			return
+		if mode == "nested":
+			nested = {"a": 1}
+			for _ in range(40):
+				nested = {"a": nested}
+			body = json.dumps({"message": nested}).encode("utf-8")
+			self.send_response(200)
+			self.send_header("Content-Type", "application/json")
+			self.send_header("Content-Length", str(len(body)))
+			self.end_headers()
+			self.wfile.write(body)
+			return
 		payload = {"message": "pong"}
 		if self.path.startswith("/api/method/frappe.auth.get_logged_user"):
 			payload = {"message": "api.user@example.com"}
@@ -58,6 +112,13 @@ class _Handler(BaseHTTPRequestHandler):
 			self.wfile.write(body)
 		except (BrokenPipeError, ConnectionResetError, ssl.SSLEOFError):
 			return
+
+
+class _TLSServer(ThreadingHTTPServer):
+	def get_request(self):
+		sock, addr = self.socket.accept()
+		tls = self.ssl_context.wrap_socket(sock, server_side=True)
+		return tls, addr
 
 
 class HTTPSHarness:
@@ -108,11 +169,11 @@ class HTTPSHarness:
 		sock.bind(("127.0.0.1", 0))
 		self.port = sock.getsockname()[1]
 		sock.close()
-		self.httpd = ThreadingHTTPServer(("127.0.0.1", self.port), _Handler)
+		self.httpd = _TLSServer(("127.0.0.1", self.port), _Handler)
 		self.httpd.mode = self.mode
 		context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 		context.load_cert_chain(self.cert, self.key)
-		self.httpd.socket = context.wrap_socket(self.httpd.socket, server_side=True)
+		self.httpd.ssl_context = context
 		self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
 		self.thread.start()
 
@@ -121,8 +182,17 @@ class HTTPSHarness:
 
 	def stop(self):
 		if self.httpd is not None:
-			self.httpd.shutdown()
-			self.httpd.server_close()
+			try:
+				self.httpd.socket.settimeout(0.2)
+			except OSError:
+				pass
+			closer = threading.Thread(target=self.httpd.shutdown, daemon=True)
+			closer.start()
+			closer.join(timeout=2)
+			try:
+				self.httpd.server_close()
+			except OSError:
+				pass
 			self.httpd = None
 		if self.thread is not None:
 			self.thread.join(timeout=2)

@@ -28,6 +28,8 @@ class TestAutoDSRemote(unittest.TestCase):
 	def test_https_url_has_no_path_query_or_credentials(self):
 		self.assertEqual(require_https_url("https://dealer.example"), "https://dealer.example")
 		self.assertEqual(require_https_url("https://dealer.example/"), "https://dealer.example")
+		with self.assertRaises(PrincipalError):
+			require_https_url("https://dealer.example:abc")
 		for bad in (
 			"http://dealer.example",
 			"https://dealer.example/app",
@@ -37,6 +39,20 @@ class TestAutoDSRemote(unittest.TestCase):
 		):
 			with self.assertRaises(PrincipalError):
 				require_https_url(bad)
+
+	def test_missing_destination_is_rejected_before_http(self):
+		with self.assertRaises(PrincipalError) as caught:
+			remote_request(
+				{
+					"autods_url": "https://dealer.example",
+					"api_key": "k",
+					"api_secret": "s",
+				},
+				"GET",
+				"/api/method/frappe.auth.get_logged_user",
+				opener=object(),
+			)
+		self.assertEqual(caught.exception.category, "authorization")
 
 	def test_unbound_credentials_are_rejected_before_http(self):
 		with self.assertRaises(PrincipalError) as caught:
@@ -86,7 +102,12 @@ class TestAutoDSRemote(unittest.TestCase):
 
 		delays = []
 		data = remote_request(
-			{"autods_url": "https://dealer.example", "api_key": "k", "api_secret": "s"},
+			{
+				"autods_url": "https://dealer.example",
+				"api_key": "k",
+				"api_secret": "s",
+				"credential_destination": "https://dealer.example",
+			},
 			"GET",
 			"/api/method/frappe.auth.get_logged_user",
 			opener=FakeOpener(),
@@ -95,6 +116,36 @@ class TestAutoDSRemote(unittest.TestCase):
 		self.assertEqual(data["message"], "dealer.api@example.com")
 		self.assertEqual(calls["count"], 3)
 		self.assertEqual(len(delays), 2)
+
+	def test_retries_share_one_absolute_deadline(self):
+		import time
+
+		from autods_principal.integrations.https_transport import new_deadline
+
+		class SlowTransport:
+			def request(self, method, url, path, headers=None, body=None, deadline=None):
+				time.sleep(0.4)
+				raise __import__("autods_principal.rules", fromlist=["PrincipalError"]).PrincipalError(
+					"The dealer site could not be reached.", "destination"
+				)
+
+		started = time.monotonic()
+		with self.assertRaises(PrincipalError) as caught:
+			remote_request(
+				{
+					"autods_url": "https://dealer.example",
+					"api_key": "k",
+					"api_secret": "s",
+					"credential_destination": "https://dealer.example",
+					"deadline": new_deadline(0.5),
+				},
+				"GET",
+				"/api/method/frappe.auth.get_logged_user",
+				transport=SlowTransport(),
+				sleeper=lambda delay: time.sleep(delay),
+			)
+		self.assertEqual(caught.exception.category, "timeout")
+		self.assertLess(time.monotonic() - started, 1.5)
 
 	def test_auth_errors_are_not_retried(self):
 		calls = {"count": 0}
@@ -112,7 +163,12 @@ class TestAutoDSRemote(unittest.TestCase):
 
 		with self.assertRaises(PrincipalError):
 			remote_request(
-				{"autods_url": "https://dealer.example", "api_key": "k", "api_secret": "s"},
+				{
+					"autods_url": "https://dealer.example",
+					"api_key": "k",
+					"api_secret": "s",
+					"credential_destination": "https://dealer.example",
+				},
 				"GET",
 				"/api/method/frappe.auth.get_logged_user",
 				opener=FakeOpener(),

@@ -8,6 +8,7 @@ from autods_principal.rules import (
 	FAILED,
 	LEGACY_NOT_TESTED,
 	NOT_TESTED,
+	OFF_AUTODS,
 	ON_AUTODS,
 	clean,
 	derive_api_base_url,
@@ -24,6 +25,7 @@ CUSTOM_TO_NATIVE = {
 	"custom_last_connection_error": "last_connection_error",
 }
 PASSWORD_FIELDS = {"api_key", "api_secret"}
+RECOGNIZED_LEGACY_FIELDS = frozenset({*CUSTOM_TO_NATIVE, "custom_api_connection"})
 NATIVE_FIELDS = (
 	*CUSTOM_TO_NATIVE.values(),
 	"site_identifier",
@@ -31,8 +33,9 @@ NATIVE_FIELDS = (
 	"credential_destination",
 	"connection_revision",
 )
-LEGACY_FIELD_PREFIX = "custom_api_"
 MASK_CHARS = set("*•")
+CONFLICT_NATIVE_KEPT = "native credential kept"
+CONFLICT_MIXED_SOURCE = "mixed-source credential pair"
 
 
 class MigrationError(Exception):
@@ -51,10 +54,12 @@ def migrate_network_dealer_api_fields(*, corrective):
 	_require_native_schema(frappe)
 	custom_fields = _existing_custom_fields(frappe)
 	conflicts = []
+	copied_legacy = False
 	if custom_fields:
-		conflicts.extend(_copy_custom_values(frappe, custom_fields))
+		row_conflicts, copied_legacy = _copy_custom_values(frappe, custom_fields)
+		conflicts.extend(row_conflicts)
 	_fill_derived_api_base_url(frappe)
-	_bind_existing_credentials(frappe)
+	_clear_off_autods_urls(frappe)
 	if custom_fields:
 		verified, verify_conflicts = _native_copy_verified(frappe, custom_fields)
 		conflicts.extend(verify_conflicts)
@@ -62,9 +67,11 @@ def migrate_network_dealer_api_fields(*, corrective):
 			_report_conflicts(frappe, conflicts)
 			raise MigrationError("Legacy Network Dealer credentials could not be verified.")
 		_remove_legacy_custom_fields(frappe, custom_fields)
+		_verify_legacy_cleanup(frappe, custom_fields)
 	_report_conflicts(frappe, conflicts)
 	if corrective:
 		_normalize_blank_status(frappe)
+	return {"copied_legacy": copied_legacy, "conflicts": conflicts}
 
 
 def is_masked_secret(value):
@@ -95,10 +102,23 @@ def native_password_present(decrypt_native, field):
 
 
 def plan_row_migration(native, custom, decrypt_password, decrypt_native=None):
-	"""Return native updates. Does not enable integration. Does not overwrite native credentials."""
+	"""Return native updates. Does not enable integration. Does not overwrite native credentials.
+
+	Obsolete leftover columns with no legacy values do not change a native config.
+	A mixed-source pair keeps native credentials and does not fill the missing
+	native field from the other source.
+	"""
 	updates = {}
 	conflicts = []
 	decrypt_native = decrypt_native or (lambda field: native.get(field))
+	native_key = native_password_present(decrypt_native, "api_key")
+	native_secret = native_password_present(decrypt_native, "api_secret")
+	legacy_key = _legacy_secret(custom, decrypt_password, "custom_api_key")
+	legacy_secret = _legacy_secret(custom, decrypt_password, "custom_api_secret")
+	mixed = (native_key and not native_secret and bool(legacy_secret)) or (
+		native_secret and not native_key and bool(legacy_key)
+	)
+	copied_password = False
 	for custom_name, native_name in CUSTOM_TO_NATIVE.items():
 		if custom_name not in custom:
 			continue
@@ -110,10 +130,14 @@ def plan_row_migration(native, custom, decrypt_password, decrypt_native=None):
 				if legacy and not is_masked_secret(legacy) and legacy != decrypt_native(native_name):
 					conflicts.append(native_name)
 				continue
+			if mixed:
+				conflicts.append(native_name)
+				continue
 			secret = decrypt_password(custom_name)
 			if secret is None or is_masked_secret(secret):
 				continue
 			updates[native_name] = secret
+			copied_password = True
 			continue
 		if native_name == "enable_integration":
 			continue
@@ -127,15 +151,31 @@ def plan_row_migration(native, custom, decrypt_password, decrypt_native=None):
 		if incoming in (None, ""):
 			continue
 		updates[native_name] = incoming
+	copied_values = bool(updates) or copied_password
 	status = updates.get("connection_status", native.get("connection_status"))
 	normalized = normalize_connection_status(status)
-	if normalized == CONNECTED:
+	if copied_values and "connection_status" in updates and normalized == CONNECTED:
 		normalized = NOT_TESTED
-	if native.get("connection_status") != normalized or "connection_status" in updates:
+	if copied_values and native.get("connection_status") in (None, "") and normalized == CONNECTED:
+		normalized = NOT_TESTED
+	if copied_values and (native.get("connection_status") != normalized or "connection_status" in updates):
 		updates["connection_status"] = normalized
-	if custom:
+	if copied_values:
 		updates["enable_integration"] = 0
+	if mixed:
+		for field in PASSWORD_FIELDS:
+			if field not in conflicts:
+				conflicts.append(field)
 	return updates, conflicts
+
+
+def _legacy_secret(custom, decrypt_password, custom_name):
+	if custom_name not in custom:
+		return ""
+	secret = decrypt_password(custom_name)
+	if secret is None or is_masked_secret(secret):
+		return ""
+	return secret
 
 
 def _require_native_schema(frappe):
@@ -157,13 +197,10 @@ def _require_native_schema(frappe):
 def _existing_custom_fields(frappe):
 	found = []
 	seen = set()
-	for fieldname in [*CUSTOM_TO_NATIVE, "custom_api_connection"]:
+	for fieldname in RECOGNIZED_LEGACY_FIELDS:
 		if fieldname in seen:
 			continue
 		if frappe.db.exists("Custom Field", {"dt": "Network Dealer", "fieldname": fieldname}):
-			found.append(fieldname)
-			seen.add(fieldname)
-		elif frappe.db.has_column("Network Dealer", fieldname):
 			found.append(fieldname)
 			seen.add(fieldname)
 	for row in frappe.get_all(
@@ -172,7 +209,7 @@ def _existing_custom_fields(frappe):
 		fields=["fieldname"],
 	):
 		name = row.fieldname
-		if name.startswith("custom_api_") and name not in seen:
+		if name in RECOGNIZED_LEGACY_FIELDS and name not in seen:
 			found.append(name)
 			seen.add(name)
 	return found
@@ -205,6 +242,7 @@ def _copy_custom_values(frappe, custom_fields):
 	from frappe.utils.password import set_encrypted_password
 
 	conflicts = []
+	copied_legacy = False
 	columns = ["name", "participation", "site_identifier"]
 	for field in (
 		"api_base_url",
@@ -240,19 +278,34 @@ def _copy_custom_values(frappe, custom_fields):
 		custom = {field: row.get(field) for field in custom_fields if field in row}
 		updates, row_conflicts = plan_row_migration(native, custom, decrypt_password, decrypt_native)
 		for field in row_conflicts:
-			conflicts.append({"dealer": name, "field": field, "reason": "native credential kept"})
+			reason = CONFLICT_MIXED_SOURCE if field in PASSWORD_FIELDS and _is_mixed_pair(
+				native, custom, decrypt_password, decrypt_native
+			) else CONFLICT_NATIVE_KEPT
+			conflicts.append({"dealer": name, "field": field, "reason": reason})
 		password_updates = {field: updates.pop(field) for field in list(updates) if field in PASSWORD_FIELDS}
 		if updates:
+			copied_legacy = True
 			frappe.db.set_value("Network Dealer", name, updates, update_modified=False)
 		for field, secret in password_updates.items():
 			if native_password_present(decrypt_native, field):
 				continue
+			copied_legacy = True
 			set_encrypted_password("Network Dealer", name, secret, field)
 			stored = _decrypt_field(frappe, name, field, required=True)
 			if stored != secret:
 				raise MigrationError("A migrated password could not be verified.")
 			frappe.db.set_value("Network Dealer", name, field, "*" * len(secret), update_modified=False)
-	return conflicts
+	return conflicts, copied_legacy
+
+
+def _is_mixed_pair(native, custom, decrypt_password, decrypt_native):
+	native_key = native_password_present(decrypt_native, "api_key")
+	native_secret = native_password_present(decrypt_native, "api_secret")
+	legacy_key = _legacy_secret(custom, decrypt_password, "custom_api_key")
+	legacy_secret = _legacy_secret(custom, decrypt_password, "custom_api_secret")
+	return (native_key and not native_secret and bool(legacy_secret)) or (
+		native_secret and not native_key and bool(legacy_key)
+	)
 
 
 def _fill_derived_api_base_url(frappe):
@@ -271,31 +324,23 @@ def _fill_derived_api_base_url(frappe):
 		frappe.db.set_value("Network Dealer", row.name, "api_base_url", derived, update_modified=False)
 
 
-def _bind_existing_credentials(frappe):
-	if not frappe.db.has_column("Network Dealer", "credential_destination"):
+def _clear_off_autods_urls(frappe):
+	if not frappe.db.has_column("Network Dealer", "api_base_url"):
 		return
-	from frappe.utils.password import get_decrypted_password
-
-	rows = frappe.get_all(
-		"Network Dealer",
-		fields=["name", "site_identifier", "credential_destination", "participation"],
-	)
+	fields = ["name", "participation", "api_base_url"]
+	if frappe.db.has_column("Network Dealer", "credential_destination"):
+		fields.append("credential_destination")
+	rows = frappe.get_all("Network Dealer", fields=fields)
 	for row in rows:
-		if clean(row.credential_destination) or clean(row.participation) != ON_AUTODS:
+		if clean(row.participation) != OFF_AUTODS:
 			continue
-		try:
-			key = get_decrypted_password("Network Dealer", row.name, "api_key", raise_exception=False)
-			secret = get_decrypted_password("Network Dealer", row.name, "api_secret", raise_exception=False)
-		except Exception as exc:
-			raise MigrationError("A stored password could not be decrypted.") from exc
-		if key and secret and not is_masked_secret(key) and not is_masked_secret(secret) and clean(row.site_identifier):
-			frappe.db.set_value(
-				"Network Dealer",
-				row.name,
-				"credential_destination",
-				clean(row.site_identifier).lower(),
-				update_modified=False,
-			)
+		values = {}
+		if clean(row.api_base_url):
+			values["api_base_url"] = ""
+		if "credential_destination" in fields and clean(getattr(row, "credential_destination", "")):
+			values["credential_destination"] = ""
+		if values:
+			frappe.db.set_value("Network Dealer", row.name, values, update_modified=False)
 
 
 def _native_copy_verified(frappe, custom_fields):
@@ -312,12 +357,14 @@ def _native_copy_verified(frappe, custom_fields):
 			if is_masked_secret(native):
 				return False, conflicts
 			if native != legacy:
-				conflicts.append({"dealer": name, "field": native_name, "reason": "native credential kept"})
+				conflicts.append({"dealer": name, "field": native_name, "reason": CONFLICT_NATIVE_KEPT})
 	return True, conflicts
 
 
 def _remove_legacy_custom_fields(frappe, custom_fields):
 	for fieldname in custom_fields:
+		if fieldname not in RECOGNIZED_LEGACY_FIELDS:
+			continue
 		custom = frappe.db.exists("Custom Field", {"dt": "Network Dealer", "fieldname": fieldname})
 		if custom:
 			frappe.delete_doc("Custom Field", custom, force=True, ignore_permissions=True)
@@ -327,6 +374,17 @@ def _remove_legacy_custom_fields(frappe, custom_fields):
 			pluck="name",
 		):
 			frappe.delete_doc("Property Setter", setter, force=True, ignore_permissions=True)
+
+
+def _verify_legacy_cleanup(frappe, custom_fields):
+	remaining = []
+	for fieldname in custom_fields:
+		if fieldname not in RECOGNIZED_LEGACY_FIELDS:
+			continue
+		if frappe.db.exists("Custom Field", {"dt": "Network Dealer", "fieldname": fieldname}):
+			remaining.append(fieldname)
+	if remaining:
+		raise MigrationError("Recognized legacy Network Dealer fields could not be removed.")
 
 
 def _normalize_blank_status(frappe):

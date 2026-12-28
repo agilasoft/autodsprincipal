@@ -226,6 +226,7 @@ class TestDealerConnectionClient(unittest.TestCase):
 			api_secret=SECRET,
 			companies=[{"remote_company": "North Motors", "site_identifier": "dealer.example"}],
 			transport=transport,
+			credential_destination="dealer.example",
 		)
 		result = client.test_connection()
 		self.assertEqual(result["ok"], 1)
@@ -253,6 +254,7 @@ class TestDealerConnectionClient(unittest.TestCase):
 			api_key=KEY,
 			api_secret=SECRET,
 			transport=transport,
+			credential_destination="dealer.example",
 		)
 		result = client.test_connection()
 		self.assertEqual(result["ok"], 0)
@@ -269,6 +271,7 @@ class TestDealerConnectionClient(unittest.TestCase):
 			api_key=KEY,
 			api_secret=SECRET,
 			transport=transport,
+			credential_destination="dealer.example",
 		)
 		with self.assertRaises(PrincipalError):
 			client.get_logged_user()
@@ -303,6 +306,7 @@ class TestDealerConnectionClient(unittest.TestCase):
 			api_key=KEY,
 			api_secret=SECRET,
 			transport=transport,
+			credential_destination="dealer.example",
 		)
 		result = client.test_connection()
 		dumped = json.dumps(result)
@@ -316,6 +320,7 @@ class TestDealerConnectionClient(unittest.TestCase):
 			"api_secret": "*****",
 			"site_identifier": "dealer.example",
 			"company_map": [],
+			"credential_destination": "dealer.example",
 		}.get(field, default)
 		dealer.get_password.side_effect = lambda field: {"api_key": KEY, "api_secret": SECRET}[field]
 		client = DealerClient.from_dealer(dealer, transport=FakeTransport(connected_routes()))
@@ -443,6 +448,41 @@ class TestDealerMigration(unittest.TestCase):
 		self.assertTrue(is_masked_secret("*****"))
 		self.assertEqual(normalize_connection_status("Not Tested (Authenticated)"), "Not Tested")
 
+	def test_obsolete_legacy_columns_do_not_invalidate_native_connected_config(self):
+		native = {
+			"api_key": KEY,
+			"api_secret": SECRET,
+			"connection_status": "Connected",
+			"enable_integration": 1,
+			"last_connection_error": "",
+		}
+		custom = {
+			"custom_api_key": "",
+			"custom_api_secret": "",
+			"custom_connection_status": "",
+			"custom_enable_integration": 0,
+		}
+		updates, conflicts = plan_row_migration(
+			native,
+			custom,
+			lambda name: "",
+			decrypt_native=lambda field: native.get(field),
+		)
+		self.assertEqual(updates, {})
+		self.assertEqual(conflicts, [])
+
+	def test_mixed_source_pair_keeps_native_and_flags_conflict(self):
+		native = {"api_key": KEY, "api_secret": "", "connection_status": "Not Tested", "enable_integration": 0}
+		custom = {"custom_api_secret": "*****"}
+		updates, conflicts = plan_row_migration(
+			native,
+			custom,
+			lambda name: SECRET,
+			decrypt_native=lambda field: KEY if field == "api_key" else None,
+		)
+		self.assertNotIn("api_secret", updates)
+		self.assertIn("api_secret", conflicts)
+
 	def test_historical_connected_status_is_invalidated(self):
 		updates, _conflicts = plan_row_migration(
 			{"connection_status": "", "enable_integration": 0},
@@ -468,6 +508,7 @@ class TestDealerMigration(unittest.TestCase):
 	def test_corrective_patch_is_registered(self):
 		patches = (ROOT / "patches.txt").read_text(encoding="utf-8")
 		self.assertIn("correct_network_dealer_api_fields", patches)
+		self.assertIn("finalize_network_dealer_connectivity", patches)
 		source = (ROOT / "patches" / "correct_network_dealer_api_fields.py").read_text(encoding="utf-8")
 		self.assertIn("corrective=True", source)
 		self.assertNotRegex(source, r"\bAM\b")
@@ -541,6 +582,7 @@ class TestConnectionRules(unittest.TestCase):
 			api_key=KEY,
 			api_secret=SECRET,
 			transport=transport,
+			credential_destination="dealer.example",
 		)
 		result = client.test_connection()
 		self.assertEqual(result["ok"], 1)
@@ -557,6 +599,7 @@ class TestConnectionRules(unittest.TestCase):
 				api_key=KEY,
 				api_secret=SECRET,
 				transport=transport,
+				credential_destination="dealer.example",
 			)
 			with self.assertRaises(PrincipalError):
 				client.get_logged_user()
@@ -575,15 +618,86 @@ class TestConnectionRules(unittest.TestCase):
 		self.assertEqual(caught.exception.category, "authorization")
 		self.assertEqual(transport.calls, [])
 
-	def test_status_forgery_helpers_restore_metadata_fields(self):
-		source = (ROOT / "dealers" / "doctype" / "network_dealer" / "network_dealer.py").read_text(
-			encoding="utf-8"
+	def test_missing_destination_does_not_send_credentials(self):
+		transport = FakeTransport(connected_routes())
+		client = DealerClient(
+			site_identifier="dealer.example",
+			api_key=KEY,
+			api_secret=SECRET,
+			transport=transport,
 		)
-		self.assertIn("connection_revision", source)
-		self.assertIn("for update", source)
-		self.assertNotIn("in_connection_test", source)
-		self.assertIn("enable_integration", source)
-		self.assertIn("password_save_action", source)
+		with self.assertRaises(PrincipalError) as caught:
+			client.get_logged_user()
+		self.assertEqual(caught.exception.category, "authorization")
+		self.assertEqual(transport.calls, [])
+
+	def test_partial_replace_after_endpoint_change_does_not_rebind(self):
+		from autods_principal.rules import next_credential_destination
+
+		destination = next_credential_destination(
+			current_endpoint="other.example",
+			previous_endpoint="dealer.example",
+			previous_destination="dealer.example",
+			key_action="replaced",
+			secret_action="unchanged",
+			key_present=True,
+			secret_present=True,
+		)
+		self.assertEqual(destination, "dealer.example")
+		transport = FakeTransport(connected_routes())
+		client = DealerClient(
+			site_identifier="other.example",
+			api_key="rotated-key",
+			api_secret=SECRET,
+			credential_destination=destination,
+			transport=transport,
+		)
+		with self.assertRaises(PrincipalError) as caught:
+			client.get_logged_user()
+		self.assertEqual(caught.exception.category, "authorization")
+		self.assertEqual(transport.calls, [])
+
+	def test_same_endpoint_rotation_of_one_credential_stays_bound(self):
+		from autods_principal.rules import next_credential_destination
+
+		destination = next_credential_destination(
+			current_endpoint="dealer.example",
+			previous_endpoint="dealer.example",
+			previous_destination="dealer.example",
+			key_action="replaced",
+			secret_action="unchanged",
+			key_present=True,
+			secret_present=True,
+		)
+		self.assertEqual(destination, "dealer.example")
+
+	def test_both_credentials_required_to_authorize_a_new_endpoint(self):
+		from autods_principal.rules import next_credential_destination
+
+		destination = next_credential_destination(
+			current_endpoint="other.example",
+			previous_endpoint="dealer.example",
+			previous_destination="dealer.example",
+			key_action="replaced",
+			secret_action="replaced",
+			key_present=True,
+			secret_present=True,
+		)
+		self.assertEqual(destination, "other.example")
+
+	def test_dealer_connection_partial_replace_does_not_rebind(self):
+		from autods_principal.rules import next_credential_destination
+
+		destination = next_credential_destination(
+			current_endpoint="https://other.example",
+			previous_endpoint="https://dealer.example",
+			previous_destination="https://dealer.example",
+			key_action="replaced",
+			secret_action="unchanged",
+			key_present=True,
+			secret_present=True,
+		)
+		self.assertEqual(destination, "https://dealer.example")
 
 
 class TestHardenedTransport(unittest.TestCase):
@@ -602,6 +716,10 @@ class TestHardenedTransport(unittest.TestCase):
 		with self.assertRaises(PrincipalError) as deep:
 			parse_json_body(json.dumps(nested).encode("utf-8"))
 		self.assertEqual(deep.exception.category, "json")
+		from autods_principal.integrations.https_transport import parse_json_body as parse_export
+
+		kept = parse_export(b'{"chassis":"deal-key-inside-value"}')
+		self.assertEqual(kept["chassis"], "deal-key-inside-value")
 
 	def test_auth_header_validation(self):
 		from autods_principal.integrations.https_transport import validate_auth_header
@@ -618,6 +736,10 @@ class TestHardenedTransport(unittest.TestCase):
 			parse_https_endpoint("https://127.0.0.1")
 		with self.assertRaises(PrincipalError):
 			parse_https_endpoint("http://dealer.example")
+		with self.assertRaises(PrincipalError):
+			parse_https_endpoint("https://dealer.example:abc")
+		with self.assertRaises(PrincipalError):
+			parse_https_endpoint("https://dealer.example:99999")
 
 		def rebound(host, port, type=0):
 			return [(0, 0, 0, "", ("1.1.1.1", 443))]
@@ -700,6 +822,126 @@ class TestLocalTLSTransport(unittest.TestCase):
 			allowed.request_host("GET", "dealer.test", self.harness.port, "/api/method/ping")
 		self.assertEqual(caught.exception.category, "timeout")
 		self.harness.mode = "ok"
+
+	def test_deadline_is_independent_of_inactivity_timeout(self):
+		from autods_principal.integrations.https_transport import HardenedHTTPSTransport
+
+		self.harness.mode = "drip"
+		allowed = HardenedHTTPSTransport(
+			resolver=self.harness.resolver,
+			allow_private=True,
+			connect_timeout=5,
+			read_timeout=5,
+			deadline_seconds=1,
+		)
+		started = __import__("time").monotonic()
+		with self.assertRaises(PrincipalError) as caught:
+			allowed.request_host("GET", "dealer.test", self.harness.port, "/api/method/ping")
+		elapsed = __import__("time").monotonic() - started
+		self.assertEqual(caught.exception.category, "timeout")
+		self.assertLess(elapsed, 2.5)
+		self.harness.mode = "ok"
+
+	def test_inactivity_timeout_can_fire_before_deadline(self):
+		from autods_principal.integrations.https_transport import HardenedHTTPSTransport
+
+		self.harness.mode = "slow"
+		allowed = HardenedHTTPSTransport(
+			resolver=self.harness.resolver,
+			allow_private=True,
+			connect_timeout=5,
+			read_timeout=1,
+			deadline_seconds=8,
+		)
+		with self.assertRaises(PrincipalError) as caught:
+			allowed.request_host("GET", "dealer.test", self.harness.port, "/api/method/ping")
+		self.assertEqual(caught.exception.category, "timeout")
+		self.harness.mode = "ok"
+
+	def test_conflicting_framing_and_nested_json(self):
+		from autods_principal.integrations.https_transport import HardenedHTTPSTransport, parse_json_body
+
+		allowed = HardenedHTTPSTransport(
+			resolver=self.harness.resolver,
+			allow_private=True,
+			deadline_seconds=5,
+		)
+		self.harness.mode = "conflict-length"
+		with self.assertRaises(PrincipalError) as conflict:
+			allowed.request_host("GET", "dealer.test", self.harness.port, "/api/method/ping")
+		self.assertIn(conflict.exception.category, {"framing", "incomplete", "destination"})
+		self.harness.mode = "invalid-length"
+		with self.assertRaises(PrincipalError) as invalid:
+			allowed.request_host("GET", "dealer.test", self.harness.port, "/api/method/ping")
+		self.assertIn(invalid.exception.category, {"framing", "incomplete", "destination"})
+		self.harness.mode = "te-and-length"
+		with self.assertRaises(PrincipalError) as ambiguous:
+			allowed.request_host("GET", "dealer.test", self.harness.port, "/api/method/ping")
+		self.assertIn(ambiguous.exception.category, {"framing", "incomplete", "destination", "json"})
+		self.harness.mode = "nested"
+		status, _headers, body = allowed.request_host(
+			"GET", "dealer.test", self.harness.port, "/api/method/ping"
+		)
+		self.assertEqual(status, 200)
+		with self.assertRaises(PrincipalError) as nested:
+			parse_json_body(body)
+		self.assertEqual(nested.exception.category, "json")
+		self.harness.mode = "ok"
+
+	def test_redirect_does_not_forward_credentials(self):
+		from autods_principal.integrations.https_transport import HardenedHTTPSTransport
+
+		self.harness.mode = "redirect"
+		allowed = HardenedHTTPSTransport(resolver=self.harness.resolver, allow_private=True)
+		with self.assertRaises(PrincipalError) as caught:
+			allowed.request_host(
+				"GET",
+				"dealer.test",
+				self.harness.port,
+				"/api/method/frappe.auth.get_logged_user",
+				headers={"Authorization": f"token {KEY}:{SECRET}", "Accept": "application/json"},
+			)
+		self.assertEqual(caught.exception.category, "redirect")
+		self.harness.mode = "ok"
+
+	def test_proxy_environment_cannot_reroute_auth_requests(self):
+		import os
+
+		from autods_principal.integrations.https_transport import HardenedHTTPSTransport
+
+		previous = {name: os.environ.get(name) for name in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY")}
+		os.environ["HTTPS_PROXY"] = "http://127.0.0.1:1"
+		os.environ["https_proxy"] = "http://127.0.0.1:1"
+		os.environ["HTTP_PROXY"] = "http://127.0.0.1:1"
+		try:
+			allowed = HardenedHTTPSTransport(resolver=self.harness.resolver, allow_private=True)
+			status, _headers, body = allowed.request_host(
+				"GET",
+				"dealer.test",
+				self.harness.port,
+				"/api/method/frappe.auth.get_logged_user",
+				headers={"Authorization": f"token {KEY}:{SECRET}", "Accept": "application/json"},
+			)
+			self.assertEqual(status, 200)
+			self.assertIn(b"api.user@example.com", body)
+		finally:
+			for name, value in previous.items():
+				if value is None:
+					os.environ.pop(name, None)
+				else:
+					os.environ[name] = value
+
+	def test_socket_peer_mismatch_is_rejected(self):
+		from autods_principal.integrations.https_transport import HardenedHTTPSTransport
+
+		allowed = HardenedHTTPSTransport(
+			resolver=self.harness.resolver,
+			allow_private=True,
+			peer_name=lambda sock: "8.8.8.8",
+		)
+		with self.assertRaises(PrincipalError) as caught:
+			allowed.request_host("GET", "dealer.test", self.harness.port, "/api/method/ping")
+		self.assertEqual(caught.exception.category, "destination")
 
 
 if __name__ == "__main__":

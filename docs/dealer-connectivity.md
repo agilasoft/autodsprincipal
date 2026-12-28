@@ -15,9 +15,9 @@ Frappe token authentication is described in the [REST API documentation](https:/
 7. The test checks, in order: `GET /api/method/ping` returns `pong`; `GET /api/method/frappe.auth.get_logged_user` returns a nonempty user name other than Guest; `GET /api/resource/Company/<name>` succeeds for every company map row.
 8. Turn on **Enable Integration** only after Connection Status is **Connected** and at least one Company Map row is present.
 9. Changing the hostname, credentials, company map, participation, or Active/Suspended/Ended status clears the successful test. Test again before enabling integration.
-10. If the hostname changes, re-enter the API Key and API Secret. Stored credentials are not sent to a new destination until that reauthorization.
+10. Rotating one credential is allowed while the hostname stays the same. If the hostname changes, re-enter **both** the API Key and the API Secret. Replacing only one credential does not authorize the unchanged credential for the new destination. A missing stored destination fails closed: credentials are not sent.
 
-Off AutoDS, Suspended, and Ended dealers cannot enable integration or run Test Connection. Credentials stay on the record when participation or status changes.
+Off AutoDS, Suspended, and Ended dealers cannot enable integration or run Test Connection. Credentials stay on the record when participation or status changes. Off AutoDS dealers do not keep an API Base URL.
 
 On the dealer site, create a dedicated API user, generate keys, and grant that user read access to Company. Do not paste production secrets into tickets or source control.
 
@@ -31,18 +31,20 @@ A failed test turns Enable Integration off.
 
 ### First named dealer
 
-After this change is deployed and migrated, configure the dealer whose code is AM and whose legal name is AutoDS Motors with that dealer's own hostname. Do not put the hostname or keys in the connector. Leave Enable Integration off until Test Connection succeeds.
+After this change is deployed and migrated, configure the dealer whose code is AM and whose legal name is AutoDS Motors with that dealer's own hostname. Do not put the hostname or keys in the connector. Leave Enable Integration off until Test Connection succeeds. If Credential Destination is empty after migrate, re-enter both credentials before Test Connection.
 
 ## Developer
 
 - Native fields live on `Network Dealer`. They are not Custom Fields.
 - `evaluate_dealer()` still validates identity. `NetworkDealer.validate()` derives the HTTPS base URL, restores server-owned connection metadata, classifies Password fields as unchanged, replaced, or removed, and enforces integration rules.
-- Connection tests capture `connection_revision`, call the dealer site with no row lock held, then persist only if that revision is still current. The persist path locks the row, writes status, and on failure also clears Enable Integration.
-- Simultaneous tests are allowed. Each test keeps the revision it observed. The first persist wins only while that revision is unchanged. A later persist for the same revision writes the same configuration's result. A configuration save during a test makes the in-flight result stale.
-- `autods_principal.integrations.https_transport.HardenedHTTPSTransport` is the outbound HTTPS path for Test Connection and for Dealer Connection sync. It requires HTTPS, validates the endpoint, resolves public addresses, pins the IP, checks the socket peer, verifies the TLS certificate and hostname, refuses redirects and proxies, allows only fixed API paths, bounds reads, applies connect, read, and absolute deadlines, and returns sanitized error categories.
+- Credential destination binding is stored on the document. Clients do not substitute the current endpoint when that field is empty. `next_credential_destination()` keeps an existing binding when one credential is rotated at the same endpoint, and it requires both credentials to be re-entered after an endpoint change.
+- Connection tests capture `connection_revision`, call the dealer site with no row lock held, then persist only if that revision is still current. The persist path takes a Frappe `for_update` lock, reloads the document, writes status, and on failure also clears Enable Integration.
+- Simultaneous tests are allowed. Each test keeps the revision it observed. Persist takes the row lock in arrival order. While the revision is unchanged, a later persist for that same revision writes that configuration's result, so the last writer wins. A configuration save during a test increments the revision, so the in-flight result is stale and is discarded. A change followed by a reversion still increments the revision twice, so the original in-flight test stays stale.
+- `autods_principal.integrations.https_transport.HardenedHTTPSTransport` is the outbound HTTPS path for Test Connection and for Dealer Connection sync. It requires HTTPS, validates the endpoint, resolves public addresses, pins the IP, checks the socket peer, verifies the TLS certificate and hostname, refuses redirects and proxies, allows only fixed API paths, bounds reads, and applies one absolute monotonic deadline across DNS, TCP, TLS, request, headers, body, address fallback, retry delays, and retries. Slow fragments cannot extend the request past that deadline. Connect and read inactivity timeouts still apply inside the remaining deadline.
+- JSON parsing rejects invalid UTF-8, excessive nesting, resource-limit overruns, and unexpected structures. HTTP handling rejects invalid or duplicate Content-Length, ambiguous Transfer-Encoding, and incomplete or oversized bodies. Parser exceptions stay inside connection-failure handling. Export payloads are not rewritten because a business value contains a credential substring. Diagnostics, logs, errors, and Test Connection results still redact secrets.
 - `DealerClient` loads a dealer with `get_password()`. Credentials are sent only when `credential_destination` matches the current endpoint.
 - `NetworkDealer.test_connection()` is whitelisted. It requires an authenticated integration manager with write permission. Ordinary saves cannot forge Connection Status, last test time, last error, or failure category.
-- Patch `migrate_network_dealer_api_fields` copies legacy `custom_api_*` values onto the native fields after those columns exist. Patch `correct_network_dealer_api_fields` repairs sites that already ran the original patch: it fills an empty API Base URL from Site Identifier, leaves native encrypted credentials unchanged, and removes leftover `custom_api_*` Custom Fields only after verified migration. Masked Password values are not treated as proof that encrypted credentials are absent. Decryption failures stop cleanup. Missing native schema fails the patch. Native-only configs keep their credentials, status, and Enable Integration value.
+- Patch `migrate_network_dealer_api_fields` copies recognized legacy `custom_api_*` Custom Fields onto the native fields after those columns exist. Patch `correct_network_dealer_api_fields` repairs sites that already ran the original patch. Patch `finalize_network_dealer_connectivity` is the later idempotent repair: leftover obsolete columns alone do not invalidate a native Connected dealer or an enabled integration; native credentials stay; mixed-source pairs keep native values and are flagged; decryption failures block cleanup; missing schema fails; only recognized legacy fields are removed; Off AutoDS dealers lose API URLs; cleanup is verified; a correct config is left unchanged. Migration does not implicitly authorize credentials for an unverified destination.
 
 ## Deploy and migrate
 
@@ -53,12 +55,12 @@ cd $PATH_TO_YOUR_BENCH
 bench --site <site> migrate
 ```
 
-After migrate, confirm each On AutoDS Network Dealer has an API Base URL derived from Site Identifier, leftover `custom_api_*` fields are gone, Enable Integration is still off unless a later successful test and company map allow it, and Test Connection is run again.
+After migrate, confirm each On AutoDS Network Dealer has an API Base URL derived from Site Identifier, leftover `custom_api_*` fields are gone, Enable Integration is still off unless a later successful test and company map allow it, and Test Connection is run again. If credentials are present and Credential Destination is empty, re-enter both credentials.
 
 Automated tests:
 
 ```bash
-python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_dealer_connectivity autods_principal.test_site_integration autods_principal.test_dealer_migration_db
+python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_dealer_connectivity autods_principal.test_site_integration autods_principal.test_dealer_migration_db autods_principal.test_dealer_connection_db
 ```
 
-Those tests mock outbound HTTP or use a local HTTPS stub. They do not call a live dealer site. Frappe DB migration tests run only when `FRAPPE_SITE` and `FRAPPE_BENCH` are set.
+Those tests mock outbound HTTP or use a local HTTPS stub. They do not call a live dealer site. Frappe DB tests run only when `AUTODS_TEST_ENV=1`, `FRAPPE_SITE`, and `FRAPPE_BENCH` are set, and they refuse production site names. A skipped mandatory DB test is missing verification.

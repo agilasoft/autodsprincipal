@@ -14,6 +14,7 @@ from autods_principal.rules import (
 	PrincipalError,
 	clean,
 	credentials_bound_to,
+	next_credential_destination,
 	password_save_action,
 )
 
@@ -43,7 +44,7 @@ class DealerConnection(Document):
 			"autods_url": self.autods_url,
 			"api_key": self.get_password("api_key") if self.api_key else "",
 			"api_secret": self.get_password("api_secret") if self.api_secret else "",
-			"credential_destination": self.credential_destination or self.autods_url,
+			"credential_destination": self.credential_destination or "",
 		}
 
 	def _credentials_changed(self, previous):
@@ -58,24 +59,38 @@ class DealerConnection(Document):
 				return True
 		return False
 
-	def _bind_credentials(self, previous):
-		replaced = False
-		for field in ("api_key", "api_secret"):
-			present = False
-			if previous:
-				try:
-					present = bool(previous.get_password(field, raise_exception=False))
-				except Exception:
-					present = False
-			elif self.get(field):
-				present = False
-			if password_save_action(self.get(field), present or bool(previous)) == PASSWORD_REPLACED:
-				replaced = True
-		if replaced or self.is_new():
-			self.credential_destination = self.autods_url
-			return
+	def _password_action(self, previous, field):
+		present = False
 		if previous:
-			self.credential_destination = previous.get("credential_destination") or previous.get("autods_url")
+			try:
+				present = bool(previous.get_password(field, raise_exception=False))
+			except Exception:
+				present = False
+		return password_save_action(self.get(field), present)
+
+	def _password_will_be_present(self, previous, field):
+		action = self._password_action(previous, field)
+		if action == "replaced":
+			return True
+		if action == "removed":
+			return False
+		if not previous:
+			return False
+		try:
+			return bool(previous.get_password(field, raise_exception=False))
+		except Exception:
+			return False
+
+	def _bind_credentials(self, previous):
+		self.credential_destination = next_credential_destination(
+			current_endpoint=clean(self.autods_url),
+			previous_endpoint=clean(previous.get("autods_url")) if previous else "",
+			previous_destination=clean(previous.get("credential_destination")) if previous else "",
+			key_action=self._password_action(previous, "api_key"),
+			secret_action=self._password_action(previous, "api_secret"),
+			key_present=self._password_will_be_present(previous, "api_key"),
+			secret_present=self._password_will_be_present(previous, "api_secret"),
+		)
 		if not credentials_bound_to(self.autods_url, self.credential_destination):
 			self.last_connect_ok = 0
 

@@ -10,10 +10,13 @@ import time
 from urllib.parse import urlparse
 
 from autods_principal.integrations.https_transport import (
+	ABSOLUTE_DEADLINE,
 	HardenedHTTPSTransport,
+	new_deadline,
 	parse_https_endpoint,
 	parse_json_body,
 	redact_secrets,
+	remaining_timeout,
 )
 from autods_principal.rules import PrincipalError, clean, credentials_bound_to
 
@@ -31,7 +34,12 @@ ALLOWED_PATHS = {
 
 def require_https_url(autods_url):
 	text = clean(autods_url)
-	parsed = urlparse(text)
+	try:
+		parsed = urlparse(text)
+		_port = parsed.port
+	except ValueError as exc:
+		raise PrincipalError("AutoDS URL must be an HTTPS site address.", "destination") from exc
+	del _port
 	if parsed.scheme != "https" or not parsed.netloc or parsed.path not in ("", "/"):
 		raise PrincipalError("AutoDS URL must be an HTTPS site address.", "destination")
 	if parsed.query or parsed.fragment or parsed.username or parsed.password:
@@ -49,6 +57,8 @@ def parse_row_list(value, label):
 		try:
 			value = json.loads(value)
 		except json.JSONDecodeError as exc:
+			raise PrincipalError(label + " must be a list or a JSON list.", "json") from exc
+		except (RecursionError, ValueError) as exc:
 			raise PrincipalError(label + " must be a list or a JSON list.", "json") from exc
 	if not isinstance(value, list):
 		raise PrincipalError(label + " must be a list or a JSON list.", "json")
@@ -74,7 +84,7 @@ def _assert_sync_path(path):
 
 def _bound_credentials(connection):
 	url = require_https_url(connection.get("autods_url"))
-	destination = clean(connection.get("credential_destination")) or url
+	destination = clean(connection.get("credential_destination"))
 	if not credentials_bound_to(url, destination):
 		raise PrincipalError("Stored credentials are not authorized for this endpoint.", "authorization")
 	key = connection.get("api_key") or ""
@@ -90,6 +100,7 @@ def remote_request(connection, method, path, payload=None, opener=None, sleeper=
 	body = None if payload is None else json.dumps(payload).encode("utf-8")
 	secrets = (key, secret)
 	pause = sleeper or time.sleep
+	deadline = connection.get("deadline") or new_deadline(ABSOLUTE_DEADLINE)
 	client = transport or connection.get("transport") or HardenedHTTPSTransport(
 		allow_private=bool(connection.get("allow_private")),
 		resolver=connection.get("resolver"),
@@ -102,33 +113,47 @@ def remote_request(connection, method, path, payload=None, opener=None, sleeper=
 	if body is not None:
 		headers["Content-Type"] = "application/json"
 	for attempt in range(RETRY_ATTEMPTS):
+		remaining_timeout(deadline, ABSOLUTE_DEADLINE)
 		try:
 			if opener is not None:
-				status, raw = _legacy_opener_request(opener, url, method, path, headers, body)
+				status, raw = _legacy_opener_request(opener, url, method, path, headers, body, deadline)
 			else:
-				status, _response_headers, raw = client.request(method, url, path, headers=headers, body=body)
+				status, _response_headers, raw = client.request(
+					method, url, path, headers=headers, body=body, deadline=deadline
+				)
 			if status in RETRYABLE_HTTP and attempt < RETRY_ATTEMPTS - 1:
-				pause(retry_delay(attempt))
+				_pause_within_deadline(pause, retry_delay(attempt), deadline)
 				continue
 			if status != 200:
 				raise PrincipalError("The AutoDS site returned an unexpected status.", "status")
-			return parse_json_body(raw, secrets)
+			try:
+				return parse_json_body(raw)
+			except PrincipalError:
+				raise
+			except Exception:
+				raise PrincipalError("The AutoDS response was not JSON.", "json") from None
 		except PrincipalError as exc:
 			last_error = PrincipalError(redact_secrets(str(exc), secrets), getattr(exc, "category", "configuration"))
 			if getattr(exc, "category", "") in {"timeout", "destination"} and attempt < RETRY_ATTEMPTS - 1:
-				pause(retry_delay(attempt))
+				_pause_within_deadline(pause, retry_delay(attempt), deadline)
 				continue
 			raise last_error from None
 		except Exception:
 			last_error = PrincipalError("The AutoDS site could not be reached.", "destination")
 			if attempt < RETRY_ATTEMPTS - 1:
-				pause(retry_delay(attempt))
+				_pause_within_deadline(pause, retry_delay(attempt), deadline)
 				continue
 			raise last_error from None
 	raise last_error or PrincipalError("The AutoDS site could not be reached.", "destination")
 
 
-def _legacy_opener_request(opener, url, method, path, headers, body):
+def _pause_within_deadline(pause, delay, deadline):
+	left = remaining_timeout(deadline, delay)
+	pause(min(delay, left))
+	remaining_timeout(deadline, ABSOLUTE_DEADLINE)
+
+
+def _legacy_opener_request(opener, url, method, path, headers, body, deadline):
 	"""Keep injected openers working for unit tests that stub urllib."""
 	from urllib.error import HTTPError, URLError
 	from urllib.request import Request
@@ -136,8 +161,9 @@ def _legacy_opener_request(opener, url, method, path, headers, body):
 	request = Request(url + path, data=body, method=method)
 	for key, value in headers.items():
 		request.add_header(key, value)
+	timeout = remaining_timeout(deadline, 30)
 	try:
-		with opener.open(request, timeout=30) as response:
+		with opener.open(request, timeout=timeout) as response:
 			raw = response.read()
 			status = getattr(response, "status", 200)
 			return status, raw
@@ -146,7 +172,9 @@ def _legacy_opener_request(opener, url, method, path, headers, body):
 		if exc.code in RETRYABLE_HTTP:
 			return exc.code, detail
 		raise PrincipalError("The AutoDS site returned an unexpected status.", "status") from None
-	except (URLError, TimeoutError, OSError) as exc:
+	except TimeoutError as exc:
+		raise PrincipalError("The AutoDS request exceeded the time limit.", "timeout") from exc
+	except (URLError, OSError) as exc:
 		raise PrincipalError("The AutoDS site could not be reached.", "destination") from exc
 
 
@@ -158,7 +186,9 @@ def logged_user(connection, opener=None, transport=None):
 		opener=opener,
 		transport=transport,
 	)
-	user = remote_message(data)
+	if not isinstance(data, dict) or "message" not in data:
+		raise PrincipalError("AutoDS login failed.", "auth")
+	user = data.get("message")
 	if not isinstance(user, str) or not clean(user) or clean(user).lower() == "guest":
 		raise PrincipalError("AutoDS login failed.", "auth")
 	return clean(user)

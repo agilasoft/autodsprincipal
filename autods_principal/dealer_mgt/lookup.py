@@ -116,6 +116,76 @@ def dealer_for_export(*, dealer, site_identifier):
 	return row
 
 
+def preview_local_snapshot(dealer):
+	"""Batch-load permission-visible local rows used by Preview Remote Export.
+
+	Import lookups stay on the existing helpers. This snapshot never writes.
+	"""
+	row = dealer_row(dealer)
+	snapshot = {
+		"dealer": dealer,
+		"dealer_found": bool(row),
+		"dealer_status": row.status if row else "",
+		"participation": row.participation if row else "",
+		"site_identifier": row.site_identifier if row else "",
+		"dealer_code": row.dealer_code if row else dealer,
+		"makes": [],
+		"makes_readable": _can_read("Make"),
+		"appointments": [],
+		"appointments_readable": _can_read("Dealer Make Appointment"),
+		"deliveries": [],
+		"deliveries_readable": _can_read("Retail Delivery Report"),
+		"claims": [],
+		"claims_readable": _can_read("Network Warranty Claim"),
+		"hidden_delivery_refs": [],
+		"hidden_claim_refs": [],
+		"truncated": False,
+	}
+	limit = 10000
+	if snapshot["makes_readable"]:
+		snapshot["makes"] = frappe.get_list("Make", pluck="name", limit_page_length=limit)
+		snapshot["truncated"] = snapshot["truncated"] or len(snapshot["makes"]) >= limit
+	if snapshot["appointments_readable"] and dealer:
+		snapshot["appointments"] = frappe.get_list(
+			"Dealer Make Appointment",
+			filters={"dealer": dealer},
+			fields=["name", "make", "start_date", "end_date"],
+			limit_page_length=limit,
+		)
+		snapshot["truncated"] = snapshot["truncated"] or len(snapshot["appointments"]) >= limit
+	if snapshot["deliveries_readable"] and dealer:
+		snapshot["deliveries"] = frappe.get_list(
+			"Retail Delivery Report",
+			filters={"docstatus": ["<", 2]},
+			fields=[
+				"name",
+				"dealer",
+				"make",
+				"chassis",
+				"docstatus",
+				"dealer_document_reference",
+			],
+			limit_page_length=limit,
+		)
+		snapshot["truncated"] = snapshot["truncated"] or len(snapshot["deliveries"]) >= limit
+	if snapshot["claims_readable"] and dealer:
+		snapshot["claims"] = frappe.get_list(
+			"Network Warranty Claim",
+			filters={"dealer": dealer, "docstatus": ["<", 2]},
+			fields=["name", "dealer", "chassis", "docstatus", "dealer_document_reference"],
+			limit_page_length=limit,
+		)
+		snapshot["truncated"] = snapshot["truncated"] or len(snapshot["claims"]) >= limit
+	return snapshot
+
+
+def _can_read(doctype):
+	try:
+		return bool(frappe.has_permission(doctype, "read"))
+	except Exception:
+		return False
+
+
 def connection_for_dealer(dealer):
 	if not dealer or not frappe.db.exists("DocType", "Dealer Connection"):
 		return None

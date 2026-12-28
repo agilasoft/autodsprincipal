@@ -57,7 +57,8 @@ BLOCKED_EXPORT_FIELDS = BLOCKED_COLUMNS | {
 }
 
 
-def inspect_export_payload(payload, *, dealer_site, allow_empty=False):
+def inspect_export_header(payload, *, dealer_site, allow_empty=False):
+	"""Validate the export envelope. Row inspection stays in inspect_export_payload."""
 	if not isinstance(payload, dict):
 		raise PrincipalError("The AutoDS export must be a JSON object.")
 	site = clean(payload.get("site_identifier"))
@@ -72,11 +73,24 @@ def inspect_export_payload(payload, *, dealer_site, allow_empty=False):
 		raise PrincipalError("Deliveries and claims must be lists.")
 	if not deliveries and not claims and not allow_empty:
 		raise PrincipalError("The AutoDS export has no deliveries or claims.")
-	for row in deliveries:
-		_inspect_row(row, DELIVERY_FIELDS, DELIVERY_DOCTYPE)
-	for row in claims:
-		_inspect_row(row, CLAIM_FIELDS, CLAIM_DOCTYPE)
 	return {"site_identifier": site, "deliveries": deliveries, "claims": claims}
+
+
+def inspect_delivery_row(row):
+	_inspect_row(row, DELIVERY_FIELDS, DELIVERY_DOCTYPE)
+
+
+def inspect_claim_row(row):
+	_inspect_row(row, CLAIM_FIELDS, CLAIM_DOCTYPE)
+
+
+def inspect_export_payload(payload, *, dealer_site, allow_empty=False):
+	inspected = inspect_export_header(payload, dealer_site=dealer_site, allow_empty=allow_empty)
+	for row in inspected["deliveries"]:
+		inspect_delivery_row(row)
+	for row in inspected["claims"]:
+		inspect_claim_row(row)
+	return inspected
 
 
 def map_delivery(row):

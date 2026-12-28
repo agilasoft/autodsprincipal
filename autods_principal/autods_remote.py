@@ -187,13 +187,14 @@ def _legacy_opener_request(opener, url, method, path, headers, body, deadline):
 		raise PrincipalError("The AutoDS site could not be reached.", "destination") from exc
 
 
-def logged_user(connection, opener=None, transport=None):
+def logged_user(connection, opener=None, transport=None, classify_http=False):
 	data = remote_request(
 		connection,
 		"GET",
 		f"/api/method/{LOGIN_METHOD}",
 		opener=opener,
 		transport=transport,
+		classify_http=classify_http,
 	)
 	if not isinstance(data, dict) or "message" not in data:
 		raise PrincipalError("AutoDS login failed.", "auth")
@@ -496,13 +497,14 @@ def diagnose_remote_identity(
 	return finish("success")
 
 
-def fetch_export(connection, opener=None, transport=None):
+def fetch_export(connection, opener=None, transport=None, classify_http=False):
 	data = remote_request(
 		connection,
 		"GET",
 		f"/api/method/{EXPORT_METHOD}",
 		opener=opener,
 		transport=transport,
+		classify_http=classify_http,
 	)
 	payload = remote_message(data)
 	if not isinstance(payload, dict):

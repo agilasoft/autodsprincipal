@@ -122,8 +122,51 @@ Connect must log in and receive a successful principal ping. A Principal app sit
    - AutoDS URL `https://dealer.example`
    - API Key and API Secret of the AutoDS API user
    - Enabled
-7. Use Connect, then Pull Export.
-8. If Connect authenticates but the export fails, use Diagnose Remote Settings on the saved Dealer Connection. That read-only check logs in, reads only Site Identifier and Dealer Code from remote Principal Settings, and compares them with the linked Network Dealer. It does not change last Connect status, write a sync log, or pull export data.
+7. Use Connect. If Connect authenticates but identity is uncertain, use Diagnose Remote Settings.
+8. Use Preview Remote Export on the saved Dealer Connection before Pull Export. Preview retrieves the remote export with the stored credentials and reports Make codes, chassis dependencies, master data gaps, and import blockers. It does not import rows, change last Connect status, write a sync log, or create Make or appointment records.
+9. Correct missing Make codes and dealer appointments on the normal forms after confirming the codes and authorized dates. Preview again, then Pull Export.
+
+If Connect authenticates but the export fails, use Diagnose Remote Settings on the saved Dealer Connection. That read-only check logs in, reads only Site Identifier and Dealer Code from remote Principal Settings, and compares them with the linked Network Dealer. It does not change last Connect status, write a sync log, or pull export data.
+
+### Preview Remote Export
+
+Open a saved Dealer Connection and use **Connection > Preview Remote Export**. The button is shown only for saved records and users with write permission, the same authorization as Connect and Diagnose Remote Settings. Preview can run when last Connect failed, a previous pull failed, or the Principal site has no Make, appointment, or delivery records.
+
+The stored API Key and API Secret must be present and bound to the current AutoDS URL. Callers cannot supply a URL, credentials, path, method, or DocType. The preview uses the fixed export endpoint.
+
+The response separates execution `status` from `import_readiness`:
+
+| Status | Meaning |
+| --- | --- |
+| `success` | The export was retrieved and analyzed. |
+| `failed` | Authentication, destination, contract, identity, or size checks failed. |
+| `empty` | The export contained no deliveries or claims. |
+| `ready` | Every previewed row is ready, already imported, or ready for cancellation. |
+| `ready_after_dependency` | Remaining work depends on another row in the same export. |
+| `blocked` | At least one row is blocked or cannot be determined. |
+
+Row `import_status` values are `ready_for_import`, `ready_after_dependency`, `already_imported`, `ready_for_cancellation`, `blocked`, and `cannot_determine`.
+
+Preview processes deliveries before claims in memory, matching Pull Export. A captured draft delivery is enough for claim draft import. Claim submit still needs a submitted delivery. A blocked or cancelled delivery is not an available dependency.
+
+Missing Make codes and missing or short appointments are listed as master data gaps. Delivery dates show required coverage. They are not the authorized appointment start date. Confirm Make codes and dealer authorization before creating master data. Preview does not create those records.
+
+The preview does not guarantee the later Pull Export result. Local or remote data may change between preview and import. Preview returns allowlisted troubleshooting fields only. It does not return API secrets, raw remote bodies, customer identity, repair descriptions, or financial details. Remote values are escaped in the dialog.
+
+The connector already rejects remote responses larger than 1,000,000 bytes. Preview also stops at 500 export rows and the dialog renders at most 100 delivery or claim rows. Summary counts still include every previewed row. Oversized exports fail safely.
+
+Recommended workflow:
+
+1. Diagnose Remote Settings.
+2. Connect.
+3. Preview Remote Export.
+4. Review master data gaps.
+5. Confirm Make codes and dealer authorization.
+6. Correct master data through normal authorized forms.
+7. Preview Remote Export again.
+8. Execute Pull Export.
+9. Review Dealer Sync Log.
+10. Verify successful automatic hourly synchronization.
 
 Hourly jobs then continue without a person:
 

@@ -387,6 +387,56 @@ def evaluate_target(
 	return _status(status, docstatus, submitting)
 
 
+def delivery_validation_findings(
+	*,
+	dealer,
+	dealer_found,
+	dealer_status,
+	make,
+	make_found,
+	appointed,
+	chassis,
+	delivery_date,
+	source,
+	duplicate,
+):
+	"""Return every independent delivery import finding, in evaluate_delivery order.
+
+	Secondary checks are omitted when the source field they depend on is missing
+	or invalid. evaluate_delivery() raises the first of these findings.
+	"""
+	findings = []
+	if not clean(dealer):
+		findings.append(("missing_dealer", "Dealer is required."))
+	elif not dealer_found:
+		findings.append(("dealer_not_found", "Dealer was not found."))
+	elif clean(dealer_status) != ACTIVE:
+		findings.append(("dealer_inactive", "A Suspended or Ended dealer cannot receive a new fact."))
+	make_ok = bool(clean(make))
+	if not make_ok:
+		findings.append(("missing_make_code", "Make is required."))
+	elif not make_found:
+		findings.append(("missing_make", "Make was not found."))
+	elif not appointed:
+		findings.append(("missing_dealer_appointment", "The dealer is not appointed for that make."))
+	chassis_ok = bool(clean(chassis))
+	if not chassis_ok:
+		findings.append(("missing_chassis", "Chassis is required."))
+	date_ok = False
+	try:
+		date_ok = bool(_as_date(delivery_date, "Delivery date"))
+		if not date_ok:
+			findings.append(("missing_delivery_date", "Delivery date is required."))
+	except PrincipalError as exc:
+		findings.append(("invalid_delivery_date", str(exc)))
+	if clean(source) not in SOURCES:
+		findings.append(("invalid_source", "Source must be AutoDS, Manual, or File."))
+	if duplicate and make_ok and chassis_ok:
+		findings.append(("duplicate_chassis", "This chassis is already reported for that make."))
+	del date_ok
+	return findings
+
+
 def evaluate_delivery(
 	*,
 	dealer,
@@ -403,16 +453,70 @@ def evaluate_delivery(
 	docstatus,
 	submitting,
 ):
-	_require_dealer_make(dealer, dealer_found, dealer_status, make, make_found, appointed)
-	if not clean(chassis):
-		raise PrincipalError("Chassis is required.")
-	if not _as_date(delivery_date, "Delivery date"):
-		raise PrincipalError("Delivery date is required.")
-	if clean(source) not in SOURCES:
-		raise PrincipalError("Source must be AutoDS, Manual, or File.")
-	if duplicate:
-		raise PrincipalError("This chassis is already reported for that make.")
+	findings = delivery_validation_findings(
+		dealer=dealer,
+		dealer_found=dealer_found,
+		dealer_status=dealer_status,
+		make=make,
+		make_found=make_found,
+		appointed=appointed,
+		chassis=chassis,
+		delivery_date=delivery_date,
+		source=source,
+		duplicate=duplicate,
+	)
+	if findings:
+		raise PrincipalError(findings[0][1])
 	return _status(status, docstatus, submitting)
+
+
+def claim_validation_findings(
+	*,
+	dealer,
+	dealer_found,
+	dealer_status,
+	participation,
+	chassis,
+	failure_date,
+	odometer,
+	decision,
+	accepted_delivery,
+):
+	"""Return every independent claim import finding, in evaluate_claim order.
+
+	evaluate_claim() raises the first of these findings. A missing delivery is
+	included only when chassis is present, matching the import check order.
+	"""
+	findings = []
+	if not clean(dealer):
+		findings.append(("missing_dealer", "Dealer is required."))
+	elif not dealer_found:
+		findings.append(("dealer_not_found", "Dealer was not found."))
+	elif clean(dealer_status) != ACTIVE:
+		findings.append(("dealer_inactive", "A Suspended or Ended dealer cannot receive a new fact."))
+	chassis_ok = bool(clean(chassis))
+	if not chassis_ok:
+		findings.append(("missing_chassis", "Chassis is required."))
+	try:
+		if not _as_date(failure_date, "Failure date"):
+			findings.append(("missing_failure_date", "Failure date is required."))
+	except PrincipalError as exc:
+		findings.append(("invalid_failure_date", str(exc)))
+	try:
+		_check_odometer(odometer)
+	except PrincipalError as exc:
+		findings.append(("invalid_odometer", str(exc)))
+	if clean(decision) not in DECISIONS:
+		findings.append(("invalid_decision", "Decision must be blank, Accepted, Partial, or Rejected."))
+	warning = 0
+	if chassis_ok and not accepted_delivery:
+		if clean(participation) == ON_AUTODS:
+			findings.append(
+				("missing_delivery_dependency", "An On AutoDS claim needs an accepted retail delivery.")
+			)
+		else:
+			warning = 1
+	return findings, warning
 
 
 def evaluate_claim(
@@ -430,23 +534,19 @@ def evaluate_claim(
 	docstatus,
 	submitting,
 ):
-	if not clean(dealer):
-		raise PrincipalError("Dealer is required.")
-	if not dealer_found:
-		raise PrincipalError("Dealer was not found.")
-	require_active_dealer(dealer_status)
-	if not clean(chassis):
-		raise PrincipalError("Chassis is required.")
-	if not _as_date(failure_date, "Failure date"):
-		raise PrincipalError("Failure date is required.")
-	_check_odometer(odometer)
-	if clean(decision) not in DECISIONS:
-		raise PrincipalError("Decision must be blank, Accepted, Partial, or Rejected.")
-	warning = 0
-	if not accepted_delivery:
-		if clean(participation) == ON_AUTODS:
-			raise PrincipalError("An On AutoDS claim needs an accepted retail delivery.")
-		warning = 1
+	findings, warning = claim_validation_findings(
+		dealer=dealer,
+		dealer_found=dealer_found,
+		dealer_status=dealer_status,
+		participation=participation,
+		chassis=chassis,
+		failure_date=failure_date,
+		odometer=odometer,
+		decision=decision,
+		accepted_delivery=accepted_delivery,
+	)
+	if findings:
+		raise PrincipalError(findings[0][1])
 	return _status(status, docstatus, submitting), warning
 
 

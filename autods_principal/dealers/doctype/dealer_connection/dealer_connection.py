@@ -13,7 +13,8 @@ from autods_principal.autods_remote import (
 	require_https_url,
 )
 from autods_principal.dealer_mgt.autods_apply import apply_rows
-from autods_principal.dealer_mgt.lookup import dealer_row
+from autods_principal.dealer_mgt.export_preview import preview_remote_export as build_preview_remote_export
+from autods_principal.dealer_mgt.lookup import dealer_row, preview_local_snapshot
 from autods_principal.dealer_mgt.sync_log import mark_successful_sync, write_sync_log
 from autods_principal.rules import (
 	PASSWORD_REPLACED,
@@ -167,6 +168,28 @@ class DealerConnection(Document):
 			payload,
 			expected_site=dealer.site_identifier,
 			expected_dealer_code=dealer.dealer_code,
+			enabled=bool(doc.enabled),
+		)
+
+	@frappe.whitelist()
+	def preview_remote_export(self):
+		_require_authenticated()
+		self.check_permission("read")
+		self.check_permission("write")
+		if self.is_new() or not self.name or not frappe.db.exists("Dealer Connection", self.name):
+			frappe.throw(_("Save the Dealer Connection before previewing the remote export."))
+		doc = frappe.get_doc("Dealer Connection", self.name)
+		doc.check_permission("read")
+		doc.check_permission("write")
+		dealer = dealer_row(doc.dealer)
+		if not dealer:
+			frappe.throw(_("Dealer was not found."))
+		dealer.check_permission("read")
+		payload = doc.connection_payload()
+		snapshot = preview_local_snapshot(doc.dealer)
+		return build_preview_remote_export(
+			payload,
+			snapshot,
 			enabled=bool(doc.enabled),
 		)
 

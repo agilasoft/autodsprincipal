@@ -123,6 +123,7 @@ Connect must log in and receive a successful principal ping. A Principal app sit
    - API Key and API Secret of the AutoDS API user
    - Enabled
 7. Use Connect, then Pull Export.
+8. If Connect authenticates but the export fails, use Diagnose Remote Settings on the saved Dealer Connection. That read-only check logs in, reads only Site Identifier and Dealer Code from remote Principal Settings, and compares them with the linked Network Dealer. It does not change last Connect status, write a sync log, or pull export data.
 
 Hourly jobs then continue without a person:
 

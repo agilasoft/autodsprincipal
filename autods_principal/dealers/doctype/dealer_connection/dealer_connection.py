@@ -5,7 +5,13 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from autods_principal.autods_remote import fetch_export, logged_user, redact_secrets, require_https_url
+from autods_principal.autods_remote import (
+	diagnose_remote_identity,
+	fetch_export,
+	logged_user,
+	redact_secrets,
+	require_https_url,
+)
 from autods_principal.dealer_mgt.autods_apply import apply_rows
 from autods_principal.dealer_mgt.lookup import dealer_row
 from autods_principal.dealer_mgt.sync_log import mark_successful_sync, write_sync_log
@@ -143,6 +149,28 @@ class DealerConnection(Document):
 			frappe.throw(_(message))
 
 	@frappe.whitelist()
+	def diagnose_remote_settings(self):
+		_require_authenticated()
+		self.check_permission("read")
+		self.check_permission("write")
+		if self.is_new() or not self.name or not frappe.db.exists("Dealer Connection", self.name):
+			frappe.throw(_("Save the Dealer Connection before diagnosing remote settings."))
+		doc = frappe.get_doc("Dealer Connection", self.name)
+		doc.check_permission("read")
+		doc.check_permission("write")
+		dealer = dealer_row(doc.dealer)
+		if not dealer:
+			frappe.throw(_("Dealer was not found."))
+		dealer.check_permission("read")
+		payload = doc.connection_payload()
+		return diagnose_remote_identity(
+			payload,
+			expected_site=dealer.site_identifier,
+			expected_dealer_code=dealer.dealer_code,
+			enabled=bool(doc.enabled),
+		)
+
+	@frappe.whitelist()
 	def pull_export(self):
 		self.check_permission("write")
 		payload = self.connection_payload()
@@ -188,3 +216,9 @@ class DealerConnection(Document):
 				secrets=secrets,
 			)
 			frappe.throw(_(message))
+
+
+def _require_authenticated():
+	user = frappe.session.user
+	if not user or user == "Guest":
+		frappe.throw(_("Authentication is required."), frappe.AuthenticationError)

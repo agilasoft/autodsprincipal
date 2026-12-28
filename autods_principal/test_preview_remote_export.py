@@ -550,6 +550,8 @@ class TestPreviewRemoteExport(unittest.TestCase):
 		js = (ROOT / "dealers" / "doctype" / "dealer_connection" / "dealer_connection.js").read_text(encoding="utf-8")
 		self.assertIn("frappe.utils.escape_html", js)
 		self.assertIn("diagnostic_text(row.make)", js)
+		self.assertIn("preview_gap_action(row)", js)
+		self.assertNotIn("diagnostic_text(row.reason)", js)
 		self.assertNotIn("innerHTML = row.make", js)
 
 	def test_43_inaccessible_local_documents_are_not_disclosed(self):
@@ -734,6 +736,10 @@ class TestPreviewRemoteExport(unittest.TestCase):
 		self.assertEqual(first["summary"]["blocked_deliveries"], 1)
 		self.assertEqual(first["summary"]["blocked_claims"], 2)
 		self.assertTrue(all("delivery_dependency_blocked" in codes(row) for row in first["claims"]))
+		for gap in first["master_data_gaps"]["missing_delivery_dependencies"]:
+			self.assertNotIn("_", gap["recommendation"])
+			self.assertNotEqual(gap["recommendation"], gap["reason"])
+			self.assertIn("delivery", gap["recommendation"].lower())
 		self.assertTrue(any("unblock" in text.lower() or "blocked deliveries" in text.lower() for text in first["recommendations"]))
 		ready = analyze_export_preview(export, snapshot())
 		self.assertEqual(ready["deliveries"][0]["import_status"], READY)
@@ -757,6 +763,12 @@ class TestPreviewRemoteExport(unittest.TestCase):
 		self.assertEqual(first["summary"]["blocked_deliveries"], 1)
 		self.assertIn("delivery_dependency_blocked", codes(first["claims"][0]))
 		self.assertIn("missing_delivery_dependency", codes(first["claims"][1]))
+		gap_actions = [
+			row["recommendation"] for row in first["master_data_gaps"]["missing_delivery_dependencies"]
+		]
+		self.assertTrue(gap_actions)
+		self.assertTrue(all("delivery_dependency_blocked" not in text for text in gap_actions))
+		self.assertTrue(all("missing_delivery_dependency" not in text for text in gap_actions))
 		ready = analyze_export_preview(export, snapshot())
 		self.assertEqual(ready["deliveries"][0]["import_status"], READY)
 		self.assertEqual(ready["claims"][0]["import_status"], READY_AFTER)

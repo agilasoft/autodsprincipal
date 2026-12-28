@@ -716,23 +716,15 @@ def _master_data_gaps(dealer, deliveries, claims, snapshot):
 				bucket["delivery_references"].append(ref)
 	for row in claims:
 		codes = {item["code"] for item in row.get("findings") or []}
-		if codes & {
-			"missing_delivery_dependency",
-			"delivery_dependency_blocked",
-			"matching_delivery_cancelled",
-			"multiple_delivery_candidates",
-		}:
+		reason = _claim_gap_reason(codes)
+		if reason:
 			missing_deps.append(
 				{
 					"claim_reference": row.get("document_reference"),
 					"chassis": row.get("chassis"),
 					"remote_delivery_references": row.get("remote_delivery_references") or [],
-					"reason": next(iter(codes & {
-						"missing_delivery_dependency",
-						"delivery_dependency_blocked",
-						"matching_delivery_cancelled",
-						"multiple_delivery_candidates",
-					})),
+					"reason": reason,
+					"recommendation": _claim_gap_recommendation(reason),
 				}
 			)
 	del snapshot
@@ -823,6 +815,33 @@ def _delivery_recommendations(findings):
 	if "duplicate_chassis" in codes:
 		notes.append("Review the existing Retail Delivery Report for this Make and chassis.")
 	return notes or ["Correct the blocking delivery findings, then preview again."]
+
+
+def _claim_gap_reason(codes):
+	for code in (
+		"delivery_dependency_blocked",
+		"matching_delivery_cancelled",
+		"missing_delivery_dependency",
+		"multiple_delivery_candidates",
+	):
+		if code in codes:
+			return code
+	return ""
+
+
+def _claim_gap_recommendation(reason):
+	return {
+		"delivery_dependency_blocked": (
+			"Resolve the matching delivery blockers first. That may unblock this claim."
+		),
+		"matching_delivery_cancelled": "A cancelled delivery is not an available claim dependency.",
+		"missing_delivery_dependency": (
+			"The matching delivery is absent from this export and from readable local records."
+		),
+		"multiple_delivery_candidates": (
+			"Review the matching remote deliveries for this chassis before import."
+		),
+	}.get(reason, "Correct the blocking claim findings, then preview again.")
 
 
 def _claim_recommendations(findings):

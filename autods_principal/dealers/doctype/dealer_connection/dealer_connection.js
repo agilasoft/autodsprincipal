@@ -211,6 +211,43 @@ function preview_reason(row) {
 		.join("; ");
 }
 
+function preview_status_label(value) {
+	const labels = {
+		success: __("Success"),
+		failed: __("Failed"),
+		incomplete: __("Incomplete"),
+		ready: __("Ready"),
+		ready_after_dependency: __("Ready after another row"),
+		blocked: __("Blocked"),
+		empty: __("Empty"),
+		unknown: __("Unknown"),
+		ready_for_import: __("Ready for draft import"),
+		already_imported: __("Already imported"),
+		ready_for_cancellation: __("Ready for cancellation"),
+		cannot_determine: __("Cannot determine"),
+	};
+	return labels[value] || value || "";
+}
+
+function preview_gap_action(row) {
+	if (row && row.recommendation) {
+		return row.recommendation;
+	}
+	const labels = {
+		delivery_dependency_blocked: __(
+			"Resolve the matching delivery blockers first. That may unblock this claim."
+		),
+		matching_delivery_cancelled: __("A cancelled delivery is not an available claim dependency."),
+		missing_delivery_dependency: __(
+			"The matching delivery is absent from this export and from readable local records."
+		),
+		multiple_delivery_candidates: __(
+			"Review the matching remote deliveries for this chassis before import."
+		),
+	};
+	return labels[row && row.reason] || __("Correct the blocking claim findings, then preview again.");
+}
+
 function show_remote_export_preview(result) {
 	const payload = result || {};
 	const summary = payload.summary || {};
@@ -290,12 +327,14 @@ function show_remote_export_preview(result) {
 					diagnostic_text(""),
 					diagnostic_text(row.claim_reference),
 					diagnostic_text(row.chassis),
-					diagnostic_text(row.reason),
+					diagnostic_text(preview_gap_action(row)),
 				])
 			);
 		dialog.fields_dict.preview.$wrapper.html(`
-			<p><strong>${__("Status")}:</strong> ${diagnostic_text(payload.status || "failed")}</p>
-			<p><strong>${__("Import readiness")}:</strong> ${diagnostic_text(payload.import_readiness || "unknown")}</p>
+			<p><strong>${__("Status")}:</strong> ${diagnostic_text(preview_status_label(payload.status || "failed"))}</p>
+			<p><strong>${__("Import readiness")}:</strong> ${diagnostic_text(
+				preview_status_label(payload.import_readiness || "unknown")
+			)}</p>
 			<p>${diagnostic_text(payload.guarantee || "")}</p>
 			<p><strong>${__("Dealer")}:</strong> ${diagnostic_text(payload.dealer)}
 				· <strong>${__("Remote URL")}:</strong> ${diagnostic_text(payload.remote_url)}</p>
@@ -329,7 +368,7 @@ function show_remote_export_preview(result) {
 					diagnostic_text(row.delivery_date),
 					diagnostic_text(row.checks && row.checks.make_exists ? __("Yes") : __("No")),
 					diagnostic_text(row.checks && row.checks.appointment_covers_delivery_date ? __("Yes") : __("No")),
-					diagnostic_text(row.import_status),
+					diagnostic_text(preview_status_label(row.import_status)),
 					preview_reason(row) || preview_local_link("retail-delivery-report", row.existing_local_document),
 				])
 			)}
@@ -354,7 +393,7 @@ function show_remote_export_preview(result) {
 						.map((name) => preview_local_link("retail-delivery-report", name))
 						.join(", "),
 					diagnostic_text(row.checks && row.checks.dependency_ready ? __("Ready") : __("Blocked")),
-					diagnostic_text(row.import_status),
+					diagnostic_text(preview_status_label(row.import_status)),
 					preview_reason(row),
 				])
 			)}

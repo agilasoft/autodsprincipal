@@ -10,7 +10,8 @@
   "api_secret",
   "enabled",
   "last_connect_ok",
-  "last_connect_message"
+  "last_connect_message",
+  "credential_destination"
  ],
  "fields": [
   {
@@ -61,6 +62,16 @@
    "fieldtype": "Small Text",
    "label": "Last Connect Message",
    "read_only": 1
+  },
+  {
+   "fieldname": "credential_destination",
+   "fieldtype": "Data",
+   "label": "Credential Destination",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1,
+   "report_hide": 1
   }
  ],
  "links": [],

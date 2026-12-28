@@ -10,7 +10,7 @@ Dealers holds dealer network records and the AutoDS integration:
 - Retail Delivery Report, Intake Batch
 - AutoDS Export and Dealer Connection
 - Captured Drafts, the queue that submits captured delivery drafts
-- Native API Connection fields on Network Dealer, used to test a dealer site
+- Native API Connection fields on Network Dealer, used to test a dealer site over pinned HTTPS
 
 Support holds warranty and campaign records:
 
@@ -52,7 +52,7 @@ On the principal site:
 ## Tests
 
 ```bash
-python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_dealer_connectivity autods_principal.test_site_integration
+python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_dealer_connectivity autods_principal.test_site_integration autods_principal.test_dealer_migration_db
 ```
 
-These tests do not need a Frappe site.
+These tests do not need a Frappe site, except `test_dealer_migration_db`, which runs only when a local Frappe site is configured. They do not call a live dealer site. See `docs/dealer-connectivity.md`.

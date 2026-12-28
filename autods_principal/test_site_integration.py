@@ -10,6 +10,7 @@ When the AutoDS app is available, the reverse client is exercised too.
 import json
 import os
 import ssl
+import subprocess
 import sys
 import tempfile
 import threading
@@ -20,12 +21,15 @@ from urllib.parse import urlparse
 
 from autods_principal.autods_contract import inspect_export_payload
 from autods_principal.autods_remote import fetch_export, logged_user, post_inbound
+from autods_principal.integrations.https_transport import HardenedHTTPSTransport
 from autods_principal.rules import PrincipalError
 
 DEALER_KEY = "deal-key"
 DEALER_SECRET = "deal-secret"
 PRINCIPAL_KEY = "prin-key"
 PRINCIPAL_SECRET = "prin-secret"
+DEALER_HOST = "dealer.test"
+PRINCIPAL_HOST = "principal.test"
 
 
 def _auth_ok(header, key, secret):
@@ -182,6 +186,16 @@ class PrincipalHandler(_JsonHandler):
 		return self._send(200, {"message": result})
 
 
+def _free_port():
+	import socket
+
+	sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+	sock.bind(("127.0.0.1", 0))
+	port = sock.getsockname()[1]
+	sock.close()
+	return port
+
+
 def _serve(handler, port, cert, key):
 	httpd = ThreadingHTTPServer(("127.0.0.1", port), handler)
 	ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -189,34 +203,78 @@ def _serve(handler, port, cert, key):
 	httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
 	thread = threading.Thread(target=httpd.serve_forever, daemon=True)
 	thread.start()
+	httpd._thread = thread
 	return httpd
+
+
+def _stop(httpd):
+	if not httpd:
+		return
+	httpd.shutdown()
+	httpd.server_close()
+	thread = getattr(httpd, "_thread", None)
+	if thread:
+		thread.join(timeout=2)
 
 
 class TestSiteIntegration(unittest.TestCase):
 	@classmethod
 	def setUpClass(cls):
+		cls.previous_ssl = os.environ.get("SSL_CERT_FILE")
 		cls.tmpdir = tempfile.TemporaryDirectory()
 		cls.cert = str(Path(cls.tmpdir.name) / "cert.pem")
 		cls.key = str(Path(cls.tmpdir.name) / "key.pem")
-		os.system(
-			"openssl req -x509 -newkey rsa:2048 -keyout {key} -out {cert} -days 1 -nodes "
-			"-subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost' "
-			">/dev/null 2>&1".format(key=cls.key, cert=cls.cert)
+		generated = subprocess.run(
+			[
+				"openssl",
+				"req",
+				"-x509",
+				"-newkey",
+				"rsa:2048",
+				"-keyout",
+				cls.key,
+				"-out",
+				cls.cert,
+				"-days",
+				"1",
+				"-nodes",
+				"-subj",
+				"/CN=dealer.test",
+				"-addext",
+				"subjectAltName=DNS:dealer.test,DNS:principal.test,DNS:localhost,IP:127.0.0.1",
+			],
+			check=False,
+			capture_output=True,
+			text=True,
 		)
+		if generated.returncode != 0 or not Path(cls.cert).exists():
+			raise RuntimeError("TLS certificate generation failed.")
 		os.environ["SSL_CERT_FILE"] = cls.cert
-		cls.dealer = _serve(DealerHandler, 8444, cls.cert, cls.key)
-		cls.principal = _serve(PrincipalHandler, 8443, cls.cert, cls.key)
+		cls.dealer_port = _free_port()
+		cls.principal_port = _free_port()
+		cls.dealer = _serve(DealerHandler, cls.dealer_port, cls.cert, cls.key)
+		cls.principal = _serve(PrincipalHandler, cls.principal_port, cls.cert, cls.key)
+		cls.transport = HardenedHTTPSTransport(
+			allow_private=True,
+			resolver=lambda host, port, type=0: [(0, 0, 0, "", ("127.0.0.1", port))],
+		)
 		cls.dealer_conn = {
-			"autods_url": "https://127.0.0.1:8444",
+			"autods_url": f"https://{DEALER_HOST}:{cls.dealer_port}",
 			"api_key": DEALER_KEY,
 			"api_secret": DEALER_SECRET,
+			"credential_destination": f"https://{DEALER_HOST}:{cls.dealer_port}",
+			"transport": cls.transport,
 		}
 
 	@classmethod
 	def tearDownClass(cls):
-		cls.dealer.shutdown()
-		cls.principal.shutdown()
+		_stop(cls.dealer)
+		_stop(cls.principal)
 		cls.tmpdir.cleanup()
+		if cls.previous_ssl is None:
+			os.environ.pop("SSL_CERT_FILE", None)
+		else:
+			os.environ["SSL_CERT_FILE"] = cls.previous_ssl
 
 	def setUp(self):
 		STATE.fail_next = 0
@@ -253,6 +311,13 @@ class TestSiteIntegration(unittest.TestCase):
 		self.assertNotIn("wrong-secret", str(caught.exception))
 		self.assertNotIn(DEALER_SECRET, str(caught.exception))
 
+	def test_unbound_credentials_are_not_sent(self):
+		moved = dict(self.dealer_conn)
+		moved["credential_destination"] = "https://other.test"
+		with self.assertRaises(PrincipalError) as caught:
+			logged_user(moved)
+		self.assertEqual(caught.exception.category, "authorization")
+
 	def test_autods_client_against_principal_when_available(self):
 		autods_path = os.environ.get("AUTODS_PATH", "/tmp/autods")
 		if not Path(autods_path, "autods", "principal_management", "principal_remote.py").exists():
@@ -277,7 +342,7 @@ class TestSiteIntegration(unittest.TestCase):
 			require_accepted_receive = None
 
 		conn = {
-			"remote_url": "https://127.0.0.1:8443",
+			"remote_url": f"https://{PRINCIPAL_HOST}:{self.principal_port}",
 			"api_key": PRINCIPAL_KEY,
 			"api_secret": PRINCIPAL_SECRET,
 			"remote_company": "Principal Motors",

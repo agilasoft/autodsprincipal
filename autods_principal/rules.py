@@ -21,6 +21,27 @@ FAILED = "Failed"
 LEGACY_NOT_TESTED = "Not Tested (Authenticated)"
 CONNECTION_STATUSES = (NOT_TESTED, CONNECTED, FAILED)
 INTEGRATION_ROLES = {"System Manager", "Principal Administrator"}
+PASSWORD_UNCHANGED = "unchanged"
+PASSWORD_REPLACED = "replaced"
+PASSWORD_REMOVED = "removed"
+FAILURE_CATEGORIES = (
+	"dns",
+	"tls",
+	"timeout",
+	"destination",
+	"framing",
+	"oversized",
+	"incomplete",
+	"encoding",
+	"json",
+	"auth",
+	"status",
+	"redirect",
+	"company_mapping",
+	"configuration",
+	"authorization",
+	"stale",
+)
 SOURCES = ("AutoDS", "Manual", "File")
 HOST_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 DECISIONS = ("", "Accepted", "Partial", "Rejected")
@@ -43,6 +64,10 @@ BLOCKED_COLUMNS = {
 
 class PrincipalError(Exception):
 	"""A principal-network record cannot be saved as given."""
+
+	def __init__(self, message, category="configuration"):
+		super().__init__(message)
+		self.category = category if category in FAILURE_CATEGORIES else "configuration"
 
 
 def clean(value):
@@ -126,6 +151,33 @@ def derive_api_base_url(site_identifier):
 	return f"https://{host}"
 
 
+def is_dummy_password(value):
+	"""Match Frappe Document.is_dummy_password: every character is '*'."""
+	if value is None:
+		return False
+	text = str(value)
+	return bool(text) and "".join(set(text)) == "*"
+
+
+def password_save_action(value, previously_present):
+	"""Classify a Password field using Frappe's save lifecycle.
+
+	Unchanged fields arrive as a dummy mask. A replacement is any non-dummy
+	non-empty value. An empty value removes a stored secret.
+	"""
+	if value is None or value == "":
+		return PASSWORD_REMOVED if previously_present else PASSWORD_UNCHANGED
+	if is_dummy_password(value):
+		return PASSWORD_UNCHANGED
+	return PASSWORD_REPLACED
+
+
+def credentials_bound_to(destination, stored_destination):
+	current = clean(destination)
+	bound = clean(stored_destination)
+	return bool(current) and bool(bound) and current == bound
+
+
 def company_map_key(rows):
 	pairs = []
 	for row in rows or ():
@@ -152,6 +204,7 @@ def evaluate_dealer_connection(
 	company_map,
 	previous=None,
 	credentials_changed=False,
+	credential_destination="",
 ):
 	part = clean(participation)
 	state = clean(status) or ACTIVE
@@ -171,19 +224,29 @@ def evaluate_dealer_connection(
 			map_host = normalize_site_host(map_site)
 			if part == ON_AUTODS and site and map_host != normalize_site_host(site):
 				raise PrincipalError("A company map site identifier must match the dealer endpoint.")
+	bound = credentials_bound_to(site, credential_destination) if part == ON_AUTODS and site else False
 	if previous:
 		prev_site = clean(previous.get("site_identifier"))
+		prev_part = clean(previous.get("participation"))
+		prev_state = clean(previous.get("status")) or ACTIVE
 		prev_maps = previous.get("company_map")
 		if prev_maps is not None and not isinstance(prev_maps, tuple):
 			prev_maps = company_map_key(prev_maps)
+		site_changed = False
+		if part == ON_AUTODS and site and prev_site:
+			site_changed = normalize_site_host(prev_site) != normalize_site_host(site)
+		elif prev_site != site:
+			site_changed = True
 		config_changed = (
 			credentials_changed
-			or (part == ON_AUTODS and prev_site and normalize_site_host(prev_site) != site)
+			or site_changed
 			or (prev_maps is not None and prev_maps != maps)
+			or (prev_part and prev_part != part)
+			or (prev_state != state)
 		)
 		if config_changed:
 			current_status = NOT_TESTED
-			enabled = 0 if enabled and current_status != CONNECTED else enabled
+			enabled = 0
 	cannot_enable = part != ON_AUTODS or state in (SUSPENDED, ENDED)
 	if cannot_enable:
 		if (
@@ -199,6 +262,12 @@ def evaluate_dealer_connection(
 	if enabled:
 		if not has_api_key or not has_api_secret:
 			raise PrincipalError("Enabling integration requires an API key and an API secret.")
+		if not bound:
+			raise PrincipalError(
+				"Enabling integration requires credentials authorized for the current endpoint."
+			)
+		if not maps:
+			raise PrincipalError("Enabling integration requires a verified Company Map entry.")
 		if current_status != CONNECTED:
 			raise PrincipalError("Enabling integration requires a successful current connection test.")
 	return {

@@ -7,42 +7,39 @@ from __future__ import annotations
 
 import json
 import time
-from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from autods_principal.rules import PrincipalError, clean
+from autods_principal.integrations.https_transport import (
+	HardenedHTTPSTransport,
+	parse_https_endpoint,
+	parse_json_body,
+	redact_secrets,
+)
+from autods_principal.rules import PrincipalError, clean, credentials_bound_to
 
-SECRET_MARK = "[redacted]"
 EXPORT_METHOD = "autods.principal_management.principal_export.get_export"
 INBOUND_METHOD = "autods.principal_management.principal_inbound.receive"
 LOGIN_METHOD = "frappe.auth.get_logged_user"
 RETRY_ATTEMPTS = 3
 RETRYABLE_HTTP = {502, 503, 504}
-
-
-class _NoRedirect(HTTPRedirectHandler):
-	def redirect_request(self, req, fp, code, msg, headers, newurl):
-		raise PrincipalError("AutoDS URL redirected to another address.")
+ALLOWED_PATHS = {
+	f"/api/method/{LOGIN_METHOD}",
+	f"/api/method/{EXPORT_METHOD}",
+	f"/api/method/{INBOUND_METHOD}",
+}
 
 
 def require_https_url(autods_url):
 	text = clean(autods_url)
 	parsed = urlparse(text)
 	if parsed.scheme != "https" or not parsed.netloc or parsed.path not in ("", "/"):
-		raise PrincipalError("AutoDS URL must be an HTTPS site address.")
+		raise PrincipalError("AutoDS URL must be an HTTPS site address.", "destination")
 	if parsed.query or parsed.fragment or parsed.username or parsed.password:
-		raise PrincipalError("AutoDS URL must be an HTTPS site address.")
-	return f"https://{parsed.netloc}"
-
-
-def redact_secrets(text, secrets):
-	message = str(text or "")
-	for secret in secrets or ():
-		token = str(secret or "")
-		if token:
-			message = message.replace(token, SECRET_MARK)
-	return message
+		raise PrincipalError("AutoDS URL must be an HTTPS site address.", "destination")
+	host, port = parse_https_endpoint(text if "://" in text else f"https://{text}")
+	if port == 443:
+		return f"https://{host}"
+	return f"https://{host}:{port}"
 
 
 def parse_row_list(value, label):
@@ -52,9 +49,9 @@ def parse_row_list(value, label):
 		try:
 			value = json.loads(value)
 		except json.JSONDecodeError as exc:
-			raise PrincipalError(label + " must be a list or a JSON list.") from exc
+			raise PrincipalError(label + " must be a list or a JSON list.", "json") from exc
 	if not isinstance(value, list):
-		raise PrincipalError(label + " must be a list or a JSON list.")
+		raise PrincipalError(label + " must be a list or a JSON list.", "json")
 	return value
 
 
@@ -68,64 +65,126 @@ def retry_delay(attempt):
 	return 0.2 * (attempt + 1)
 
 
-def remote_request(connection, method, path, payload=None, opener=None, sleeper=None):
-	base = require_https_url(connection.get("autods_url"))
-	url = base + path
+def _assert_sync_path(path):
+	text = clean(path)
+	if text not in ALLOWED_PATHS:
+		raise PrincipalError("The connector uses fixed API paths only.", "configuration")
+	return text
+
+
+def _bound_credentials(connection):
+	url = require_https_url(connection.get("autods_url"))
+	destination = clean(connection.get("credential_destination")) or url
+	if not credentials_bound_to(url, destination):
+		raise PrincipalError("Stored credentials are not authorized for this endpoint.", "authorization")
+	key = connection.get("api_key") or ""
+	secret = connection.get("api_secret") or ""
+	if not key or not secret:
+		raise PrincipalError("API Key and API Secret are required.", "auth")
+	return url, key, secret
+
+
+def remote_request(connection, method, path, payload=None, opener=None, sleeper=None, transport=None):
+	url, key, secret = _bound_credentials(connection)
+	path = _assert_sync_path(path)
 	body = None if payload is None else json.dumps(payload).encode("utf-8")
-	token = f"{connection.get('api_key') or ''}:{connection.get('api_secret') or ''}"
-	client = opener or build_opener(_NoRedirect)
-	secrets = (connection.get("api_key"), connection.get("api_secret"))
+	secrets = (key, secret)
 	pause = sleeper or time.sleep
+	client = transport or connection.get("transport") or HardenedHTTPSTransport(
+		allow_private=bool(connection.get("allow_private")),
+		resolver=connection.get("resolver"),
+	)
 	last_error = None
+	headers = {
+		"Authorization": f"token {key}:{secret}",
+		"Accept": "application/json",
+	}
+	if body is not None:
+		headers["Content-Type"] = "application/json"
 	for attempt in range(RETRY_ATTEMPTS):
-		request = Request(url, data=body, method=method)
-		request.add_header("Authorization", f"token {token}")
-		request.add_header("Accept", "application/json")
-		if body is not None:
-			request.add_header("Content-Type", "application/json")
 		try:
-			with client.open(request, timeout=30) as response:
-				raw = response.read().decode("utf-8") or "{}"
-				return json.loads(raw)
-		except PrincipalError:
-			raise
-		except HTTPError as exc:
-			detail = exc.read().decode("utf-8", errors="replace") if exc.fp else str(exc)
-			last_error = PrincipalError(redact_secrets(detail or str(exc), secrets))
-			if exc.code in RETRYABLE_HTTP and attempt < RETRY_ATTEMPTS - 1:
+			if opener is not None:
+				status, raw = _legacy_opener_request(opener, url, method, path, headers, body)
+			else:
+				status, _response_headers, raw = client.request(method, url, path, headers=headers, body=body)
+			if status in RETRYABLE_HTTP and attempt < RETRY_ATTEMPTS - 1:
+				pause(retry_delay(attempt))
+				continue
+			if status != 200:
+				raise PrincipalError("The AutoDS site returned an unexpected status.", "status")
+			return parse_json_body(raw, secrets)
+		except PrincipalError as exc:
+			last_error = PrincipalError(redact_secrets(str(exc), secrets), getattr(exc, "category", "configuration"))
+			if getattr(exc, "category", "") in {"timeout", "destination"} and attempt < RETRY_ATTEMPTS - 1:
 				pause(retry_delay(attempt))
 				continue
 			raise last_error from None
-		except json.JSONDecodeError as exc:
-			raise PrincipalError(redact_secrets(str(exc), secrets)) from None
-		except (URLError, TimeoutError, OSError) as exc:
-			last_error = PrincipalError(redact_secrets(str(exc), secrets))
+		except Exception:
+			last_error = PrincipalError("The AutoDS site could not be reached.", "destination")
 			if attempt < RETRY_ATTEMPTS - 1:
 				pause(retry_delay(attempt))
 				continue
 			raise last_error from None
-	raise last_error or PrincipalError("The AutoDS site could not be reached.")
+	raise last_error or PrincipalError("The AutoDS site could not be reached.", "destination")
 
 
-def logged_user(connection, opener=None):
-	data = remote_request(connection, "GET", f"/api/method/{LOGIN_METHOD}", opener=opener)
-	return clean(remote_message(data))
+def _legacy_opener_request(opener, url, method, path, headers, body):
+	"""Keep injected openers working for unit tests that stub urllib."""
+	from urllib.error import HTTPError, URLError
+	from urllib.request import Request
+
+	request = Request(url + path, data=body, method=method)
+	for key, value in headers.items():
+		request.add_header(key, value)
+	try:
+		with opener.open(request, timeout=30) as response:
+			raw = response.read()
+			status = getattr(response, "status", 200)
+			return status, raw
+	except HTTPError as exc:
+		detail = exc.read() if exc.fp else b""
+		if exc.code in RETRYABLE_HTTP:
+			return exc.code, detail
+		raise PrincipalError("The AutoDS site returned an unexpected status.", "status") from None
+	except (URLError, TimeoutError, OSError) as exc:
+		raise PrincipalError("The AutoDS site could not be reached.", "destination") from exc
 
 
-def fetch_export(connection, opener=None):
-	data = remote_request(connection, "GET", f"/api/method/{EXPORT_METHOD}", opener=opener)
+def logged_user(connection, opener=None, transport=None):
+	data = remote_request(
+		connection,
+		"GET",
+		f"/api/method/{LOGIN_METHOD}",
+		opener=opener,
+		transport=transport,
+	)
+	user = remote_message(data)
+	if not isinstance(user, str) or not clean(user) or clean(user).lower() == "guest":
+		raise PrincipalError("AutoDS login failed.", "auth")
+	return clean(user)
+
+
+def fetch_export(connection, opener=None, transport=None):
+	data = remote_request(
+		connection,
+		"GET",
+		f"/api/method/{EXPORT_METHOD}",
+		opener=opener,
+		transport=transport,
+	)
 	payload = remote_message(data)
 	if not isinstance(payload, dict):
-		raise PrincipalError("The AutoDS export must be a JSON object.")
+		raise PrincipalError("The AutoDS export must be a JSON object.", "json")
 	return payload
 
 
-def post_inbound(connection, payload, opener=None):
+def post_inbound(connection, payload, opener=None, transport=None):
 	data = remote_request(
 		connection,
 		"POST",
 		f"/api/method/{INBOUND_METHOD}",
 		payload,
 		opener=opener,
+		transport=transport,
 	)
 	return remote_message(data)

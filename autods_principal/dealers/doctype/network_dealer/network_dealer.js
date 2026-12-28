@@ -8,6 +8,10 @@ frappe.ui.form.on("Network Dealer", {
 			if (frm._testing_connection) {
 				return;
 			}
+			if (frm.is_dirty()) {
+				frappe.msgprint(__("Save the Network Dealer before testing the connection."));
+				return;
+			}
 			frm._testing_connection = true;
 			frm.call({
 				method: "test_connection",
@@ -27,7 +31,7 @@ frappe.ui.form.on("Network Dealer", {
 });
 
 function can_test_connection(frm) {
-	if (frm.is_new()) {
+	if (frm.is_new() || frm.is_dirty()) {
 		return false;
 	}
 	if (frm.doc.participation !== "On AutoDS" || frm.doc.status !== "Active") {
@@ -56,15 +60,27 @@ function show_connection_checks(result) {
 	const payload = result || {};
 	const checks = payload.checks || {};
 	const ping = checks.ping && checks.ping.ok ? __("Ping: pong") : __("Ping: failed");
-	const auth = checks.auth && checks.auth.ok ? __("Authenticated user: {0}", [checks.auth.user || ""]) : __("Authenticated user: failed");
+	const auth_user = checks.auth && checks.auth.user ? frappe.utils.escape_html(checks.auth.user) : "";
+	const auth = checks.auth && checks.auth.ok ? __("Authenticated user: {0}", [auth_user]) : __("Authenticated user: failed");
 	const companies = (checks.companies || [])
-		.map((row) => (row && row.ok ? row.company : __("failed")))
+		.map((row) => {
+			if (row && row.ok) {
+				return frappe.utils.escape_html(row.company || "");
+			}
+			return __("failed");
+		})
 		.join(", ");
 	const company_line = companies ? __("Companies: {0}", [companies]) : __("Companies: none mapped");
+	const category = payload.failure_category
+		? `<br>${__("Failure category")}: ${frappe.utils.escape_html(payload.failure_category)}`
+		: "";
 	const error = payload.error ? `<br>${frappe.utils.escape_html(payload.error)}` : "";
+	const auth_only = payload.auth_only
+		? `<br>${frappe.utils.escape_html(__("Auth-only connectivity: map a company before enabling integration."))}`
+		: "";
 	frappe.msgprint({
 		title: payload.ok ? __("Connected") : __("Connection test"),
-		message: `${ping}<br>${auth}<br>${company_line}${error}`,
+		message: `${ping}<br>${auth}<br>${company_line}${auth_only}${category}${error}`,
 		indicator: payload.ok ? "green" : "red",
 	});
 }

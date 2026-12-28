@@ -18,7 +18,10 @@
   "connection_status",
   "last_connection_test",
   "last_successful_sync",
-  "last_connection_error"
+  "last_connection_error",
+  "connection_failure_category",
+  "connection_revision",
+  "credential_destination"
  ],
  "fields": [
   {
@@ -135,6 +138,34 @@
    "fieldtype": "Small Text",
    "label": "Last Connection Error",
    "read_only": 1
+  },
+  {
+   "depends_on": "eval:doc.participation=='On AutoDS' && doc.connection_status=='Failed'",
+   "fieldname": "connection_failure_category",
+   "fieldtype": "Data",
+   "label": "Connection Failure Category",
+   "read_only": 1
+  },
+  {
+   "fieldname": "connection_revision",
+   "fieldtype": "Int",
+   "label": "Connection Revision",
+   "hidden": 1,
+   "read_only": 1,
+   "default": "0",
+   "no_copy": 1,
+   "print_hide": 1,
+   "report_hide": 1
+  },
+  {
+   "fieldname": "credential_destination",
+   "fieldtype": "Data",
+   "label": "Credential Destination",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1,
+   "report_hide": 1
   }
  ],
  "links": [],

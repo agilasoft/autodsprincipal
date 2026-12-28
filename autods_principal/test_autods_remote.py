@@ -33,9 +33,25 @@ class TestAutoDSRemote(unittest.TestCase):
 			"https://dealer.example/app",
 			"https://dealer.example?x=1",
 			"https://user:secret@dealer.example",
+			"https://127.0.0.1",
 		):
 			with self.assertRaises(PrincipalError):
 				require_https_url(bad)
+
+	def test_unbound_credentials_are_rejected_before_http(self):
+		with self.assertRaises(PrincipalError) as caught:
+			remote_request(
+				{
+					"autods_url": "https://dealer.example",
+					"api_key": "k",
+					"api_secret": "s",
+					"credential_destination": "https://other.example",
+				},
+				"GET",
+				"/api/method/frappe.auth.get_logged_user",
+				opener=object(),
+			)
+		self.assertEqual(caught.exception.category, "authorization")
 
 	def test_row_lists_accept_json_strings(self):
 		self.assertEqual(parse_row_list('[{"name": "VDN-1"}]', "Deliveries"), [{"name": "VDN-1"}])

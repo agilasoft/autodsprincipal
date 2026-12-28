@@ -11,12 +11,14 @@ from autods_principal.rules import (
 	evaluate_appointment,
 	evaluate_claim,
 	evaluate_dealer,
+	evaluate_dealer_connection,
 	evaluate_delivery,
 	evaluate_make,
 	evaluate_recall_bulletin,
 	evaluate_target,
 	inspect_import_dealers,
 	inspect_import_headers,
+	password_save_action,
 )
 
 
@@ -240,6 +242,25 @@ class TestRules(unittest.TestCase):
 				duplicate=True,
 			)
 		self.assertEqual(str(raised.exception), "This dealer is already appointed for that make.")
+
+	def test_password_replace_and_remove(self):
+		self.assertEqual(password_save_action("********", True), "unchanged")
+		self.assertEqual(password_save_action("replacement", True), "replaced")
+		self.assertEqual(password_save_action("", True), "removed")
+
+	def test_company_map_required_for_transactional_integration(self):
+		with self.assertRaises(PrincipalError):
+			evaluate_dealer_connection(
+				participation="On AutoDS",
+				status="Active",
+				site_identifier="dealer.example",
+				enable_integration=1,
+				has_api_key=True,
+				has_api_secret=True,
+				connection_status="Connected",
+				company_map=[],
+				credential_destination="dealer.example",
+			)
 
 
 if __name__ == "__main__":

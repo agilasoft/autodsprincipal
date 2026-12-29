@@ -22,6 +22,11 @@ frappe.ui.form.on("Dealer Connection", {
 			() => preview_remote_export(frm),
 			__("Connection")
 		);
+		frm.add_custom_button(
+			__("Retrieve Remote Export"),
+			() => retrieve_remote_export(frm),
+			__("Connection")
+		);
 	},
 });
 
@@ -429,4 +434,129 @@ function show_remote_export_preview(result) {
 
 	dialog.show();
 	render();
+}
+
+function retrieve_remote_export(frm) {
+	if (frm._retrieving_remote_export) {
+		return;
+	}
+	if (frm.is_dirty()) {
+		frappe.msgprint(__("Save the Dealer Connection before retrieving the remote export."));
+		return;
+	}
+	frm._retrieving_remote_export = true;
+	frm.call({
+		method: "get_remote_export",
+		doc: frm.doc,
+		freeze: true,
+		freeze_message: __("Retrieving remote export..."),
+	})
+		.then((response) => {
+			show_remote_export_retrieval(response && response.message, frm);
+		})
+		.catch((error) => {
+			const message =
+				(error && (error.message || error._server_messages)) ||
+				__("The remote export could not be retrieved.");
+			frappe.msgprint({
+				title: __("Retrieve Remote Export"),
+				message: frappe.utils.escape_html(String(message)),
+				indicator: "red",
+			});
+		})
+		.always(() => {
+			frm._retrieving_remote_export = false;
+		});
+}
+
+function show_remote_export_retrieval(result, frm) {
+	const payload = result || {};
+	const summary = payload.summary || {};
+	const validation = payload.validation || {};
+	const source = payload.payload == null ? "" : JSON.stringify(payload.payload, null, 2);
+	const findings = (payload.findings || [])
+		.map((row) => `<li>${diagnostic_text(row && row.message)}</li>`)
+		.join("");
+	const dialog = new frappe.ui.Dialog({
+		title: __("Retrieve Remote Export"),
+		size: "large",
+		fields: [
+			{
+				fieldtype: "HTML",
+				fieldname: "retrieval",
+				options: `
+					<p><strong>${__("Status")}:</strong> ${diagnostic_text(payload.status || "failed")}</p>
+					<p>${diagnostic_text(payload.guarantee || "")}</p>
+					<p>${diagnostic_text(payload.hash_note || "")}</p>
+					<p><strong>${__("Dealer")}:</strong> ${diagnostic_text(payload.dealer)}
+						· <strong>${__("Remote URL")}:</strong> ${diagnostic_text(payload.remote_url)}</p>
+					<p><strong>${__("Site Identifier")}:</strong> ${diagnostic_text(payload.site_identifier)}
+						· <strong>${__("Dealer Code")}:</strong> ${diagnostic_text(payload.dealer_code)}</p>
+					<p><strong>${__("Deliveries")}:</strong> ${diagnostic_text(summary.delivery_count)}
+						· <strong>${__("Claims")}:</strong> ${diagnostic_text(summary.claim_count)}
+						· <strong>${__("Rows")}:</strong> ${diagnostic_text(summary.total_rows)}</p>
+					<p><strong>${__("Site matches")}:</strong> ${diagnostic_text(validation.site_matches)}
+						· <strong>${__("Dealer matches")}:</strong> ${diagnostic_text(validation.dealer_matches)}
+						· <strong>${__("Contract valid")}:</strong> ${diagnostic_text(validation.contract_valid)}</p>
+					<p><strong>${__("Duplicate references")}:</strong> ${diagnostic_text(
+						validation.duplicate_references
+					)}</p>
+					<p><strong>${__("Draft rows")}:</strong> ${diagnostic_text(validation.draft_rows)}</p>
+					<p><strong>${__("Payload hash")}:</strong> ${diagnostic_text(payload.payload_hash)}
+						· ${diagnostic_text(payload.hash_algorithm || "")}</p>
+					<p><strong>${__("Findings")}:</strong></p>
+					<ul>${findings || `<li>${diagnostic_text(__("None"))}</li>`}</ul>
+					<p><strong>${__("Source payload")}:</strong></p>
+					<pre>${diagnostic_text(source)}</pre>
+					<p><button type="button" class="btn btn-default btn-sm retrieve-diagnostics">${__(
+						"Retrieve Remote Export Diagnostics"
+					)}</button></p>
+					<div class="retrieve-diagnostics-result"></div>
+				`,
+			},
+		],
+	});
+	dialog.show();
+	dialog.$wrapper.find(".retrieve-diagnostics").on("click", function () {
+		retrieve_remote_export_diagnostics(frm, dialog);
+	});
+}
+
+function retrieve_remote_export_diagnostics(frm, dialog) {
+	if (frm._retrieving_remote_export_diagnostics) {
+		return;
+	}
+	frm._retrieving_remote_export_diagnostics = true;
+	frm.call({
+		method: "get_remote_export_diagnostics",
+		doc: frm.doc,
+		freeze: true,
+		freeze_message: __("Retrieving remote export diagnostics..."),
+	})
+		.then((response) => {
+			const payload = (response && response.message) || {};
+			const source = payload.payload == null ? "" : JSON.stringify(payload.payload, null, 2);
+			const findings = (payload.findings || [])
+				.map((row) => `<li>${diagnostic_text(row && row.message)}</li>`)
+				.join("");
+			dialog.fields_dict.retrieval.$wrapper.find(".retrieve-diagnostics-result").html(`
+				<h5>${__("Diagnostics")}</h5>
+				<p><strong>${__("Status")}:</strong> ${diagnostic_text(payload.status || "failed")}</p>
+				<p>${diagnostic_text(payload.guarantee || "")}</p>
+				<p><strong>${__("Payload hash")}:</strong> ${diagnostic_text(payload.payload_hash)}</p>
+				<ul>${findings || `<li>${diagnostic_text(__("None"))}</li>`}</ul>
+				<pre>${diagnostic_text(source)}</pre>
+			`);
+		})
+		.catch((error) => {
+			const message =
+				(error && (error.message || error._server_messages)) ||
+				__("The remote export diagnostics could not be retrieved.");
+			dialog.fields_dict.retrieval.$wrapper.find(".retrieve-diagnostics-result").html(
+				`<p>${frappe.utils.escape_html(String(message))}</p>`
+			);
+		})
+		.always(() => {
+			frm._retrieving_remote_export_diagnostics = false;
+		});
 }

@@ -22,6 +22,7 @@ from autods_principal.integrations.https_transport import (
 from autods_principal.rules import PrincipalError, clean, credentials_bound_to, normalize_site_host
 
 EXPORT_METHOD = "autods.principal_management.principal_export.get_export"
+DIAGNOSTICS_METHOD = "autods.principal_management.principal_export.get_export_diagnostics"
 INBOUND_METHOD = "autods.principal_management.principal_inbound.receive"
 LOGIN_METHOD = "frappe.auth.get_logged_user"
 PRINCIPAL_SETTINGS_DOCTYPE = "Principal Settings"
@@ -31,6 +32,7 @@ RETRYABLE_HTTP = {502, 503, 504}
 ALLOWED_PATHS = {
 	f"/api/method/{LOGIN_METHOD}",
 	f"/api/method/{EXPORT_METHOD}",
+	f"/api/method/{DIAGNOSTICS_METHOD}",
 	f"/api/method/{INBOUND_METHOD}",
 	PRINCIPAL_SETTINGS_PATH,
 }
@@ -509,6 +511,22 @@ def fetch_export(connection, opener=None, transport=None, classify_http=False):
 	payload = remote_message(data)
 	if not isinstance(payload, dict):
 		raise PrincipalError("The AutoDS export must be a JSON object.", "json")
+	return payload
+
+
+def fetch_export_diagnostics(connection, opener=None, transport=None, classify_http=False):
+	"""Read the AutoDS export diagnostics endpoint. Counts come from the remote payload."""
+	data = remote_request(
+		connection,
+		"GET",
+		f"/api/method/{DIAGNOSTICS_METHOD}",
+		opener=opener,
+		transport=transport,
+		classify_http=classify_http,
+	)
+	payload = remote_message(data)
+	if not isinstance(payload, dict):
+		raise PrincipalError("The AutoDS export diagnostics must be a JSON object.", "json")
 	return payload
 
 

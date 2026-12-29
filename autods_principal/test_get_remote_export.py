@@ -188,8 +188,14 @@ class TestGetRemoteExport(unittest.TestCase):
 		self.assertEqual(result["status"], "success")
 		self.assertEqual(result["payload"]["deliveries"][0]["name"], "VDN-TEST-0001")
 		self.assertEqual(result["payload"]["claims"][0]["name"], "WC-TEST-0001")
-		self.assertEqual(result["delivery_count"], 1)
-		self.assertEqual(result["claim_count"], 1)
+		self.assertEqual(result["summary"]["delivery_count"], 1)
+		self.assertEqual(result["summary"]["claim_count"], 1)
+		self.assertEqual(result["summary"]["total_rows"], 2)
+		self.assertTrue(result["validation"]["site_matches"])
+		self.assertTrue(result["validation"]["dealer_matches"])
+		self.assertTrue(result["validation"]["contract_valid"])
+		self.assertEqual(result["validation"]["duplicate_references"], [])
+		self.assertEqual(result["validation"]["draft_rows"], [])
 		self.assertTrue(result["payload_hash"])
 		self.assertEqual([call["path"] for call in transport.calls], [LOGIN_PATH, EXPORT_PATH])
 		self.assertTrue(all(call["method"] == "GET" for call in transport.calls))
@@ -315,14 +321,31 @@ class TestGetRemoteExport(unittest.TestCase):
 		self.assertEqual(result["status"], "success")
 		self.assertEqual(result["payload"]["deliveries"], [])
 		self.assertEqual(result["payload"]["claims"], [])
-		self.assertEqual(result["delivery_count"], 0)
-		self.assertEqual(result["claim_count"], 0)
+		self.assertEqual(result["summary"]["delivery_count"], 0)
+		self.assertEqual(result["summary"]["claim_count"], 0)
+		self.assertEqual(result["summary"]["total_rows"], 0)
 
 	def test_t16_returns_complete_source_payload_without_mapping(self):
 		source = export_payload()
 		result, _client = retrieve(export=source)
 		self.assertEqual(result["payload"], source)
+		self.assertEqual(result["payload"]["deliveries"][0]["posting_date"], source["deliveries"][0]["posting_date"])
+		self.assertNotIn("summary", result["payload"])
+		self.assertNotIn("validation", result["payload"])
 		self.assertNotIn("dealer_document_reference", json.dumps(result["payload"]))
+		duplicated, _client = retrieve(
+			export=export_payload(
+				deliveries=[delivery_row(), delivery_row()],
+				claims=[claim_row(docstatus=0)],
+			)
+		)
+		self.assertEqual(duplicated["status"], "success")
+		self.assertEqual(duplicated["validation"]["duplicate_references"], ["VDN-TEST-0001"])
+		self.assertEqual(
+			duplicated["validation"]["draft_rows"],
+			[{"kind": "claim", "name": "WC-TEST-0001", "docstatus": 0}],
+		)
+		self.assertEqual(duplicated["payload"]["claims"][0]["docstatus"], 0)
 		self.assertNotIn("kind", result["payload"]["deliveries"][0])
 		retrieve_source = (ROOT / "dealer_mgt" / "export_retrieve.py").read_text(encoding="utf-8")
 		self.assertNotIn("map_delivery", retrieve_source)

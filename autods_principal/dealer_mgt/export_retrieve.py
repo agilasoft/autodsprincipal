@@ -105,9 +105,23 @@ def retrieve_remote_export(
 			"site_identifier": extra.pop("site_identifier", site),
 			"dealer_code": extra.pop("dealer_code", code),
 			"payload": extra.pop("payload", None),
+			"summary": extra.pop(
+				"summary",
+				{"delivery_count": 0, "claim_count": 0, "total_rows": 0},
+			),
 			"delivery_count": extra.pop("delivery_count", 0),
 			"claim_count": extra.pop("claim_count", 0),
 			"payload_hash": extra.pop("payload_hash", ""),
+			"validation": extra.pop(
+				"validation",
+				{
+					"site_matches": False,
+					"dealer_matches": False,
+					"contract_valid": False,
+					"duplicate_references": [],
+					"draft_rows": [],
+				},
+			),
 			"hash_algorithm": HASH_ALGORITHM,
 			"hash_note": HASH_NOTE,
 			"guarantee": RETRIEVE_NOTE,
@@ -183,14 +197,17 @@ def retrieve_remote_export(
 			"Confirm the remote export contract and that Site Identifier matches this Network Dealer.",
 		)
 
+	summary = _export_summary(source)
 	return finish(
 		"success",
 		site_identifier=source.get("site_identifier") or site,
 		dealer_code=clean(source.get("dealer")) or code,
 		payload=source,
-		delivery_count=len(source.get("deliveries") or []),
-		claim_count=len(source.get("claims") or []),
+		summary=summary,
+		delivery_count=summary["delivery_count"],
+		claim_count=summary["claim_count"],
 		payload_hash=payload_hash(source),
+		validation=_export_validation(source, dealer_site=site, dealer_code=code),
 	)
 
 
@@ -305,6 +322,60 @@ def retrieve_remote_export_diagnostics(
 		payload=source,
 		payload_hash=payload_hash(source),
 	)
+
+
+def _export_summary(payload):
+	deliveries = payload.get("deliveries") or []
+	claims = payload.get("claims") or []
+	delivery_count = len(deliveries)
+	claim_count = len(claims)
+	return {
+		"delivery_count": delivery_count,
+		"claim_count": claim_count,
+		"total_rows": delivery_count + claim_count,
+	}
+
+
+def _export_validation(payload, *, dealer_site, dealer_code):
+	return {
+		"site_matches": clean(payload.get("site_identifier")) == clean(dealer_site),
+		"dealer_matches": clean(payload.get("dealer")) == clean(dealer_code),
+		"contract_valid": True,
+		"duplicate_references": _duplicate_references(payload),
+		"draft_rows": _draft_rows(payload),
+	}
+
+
+def _duplicate_references(payload):
+	found = []
+	seen = set()
+	for label in ("deliveries", "claims"):
+		counts = {}
+		for row in payload.get(label) or []:
+			name = clean((row or {}).get("name"))
+			if not name:
+				continue
+			counts[name] = counts.get(name, 0) + 1
+		for name, count in counts.items():
+			if count > 1 and name not in seen:
+				found.append(name)
+				seen.add(name)
+	return found
+
+
+def _draft_rows(payload):
+	rows = []
+	for label, kind in (("deliveries", "delivery"), ("claims", "claim")):
+		for row in payload.get(label) or []:
+			if not isinstance(row, dict):
+				continue
+			try:
+				status = int(row.get("docstatus"))
+			except (TypeError, ValueError):
+				continue
+			if status == 0:
+				rows.append({"kind": kind, "name": clean(row.get("name")), "docstatus": 0})
+	return rows
 
 
 def payload_hash(payload):

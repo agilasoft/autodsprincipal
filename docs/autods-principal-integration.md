@@ -190,7 +190,7 @@ https://dealer.example/api/method/autods.principal_management.principal_export.g
 
 The response returns the complete permitted source payload. It does not call `map_delivery()` or `map_claim()`, and it does not normalize business values such as posting dates or odometer strings. Prohibited sensitive fields are rejected. They are not silently removed from business rows.
 
-A successful response includes `status`, `retrieved_at`, `dealer`, `remote_url`, `site_identifier`, `dealer_code`, `payload`, `delivery_count`, `claim_count`, `payload_hash`, `hash_algorithm`, `hash_note`, `guarantee`, `findings`, and `recommendations`. `payload_hash` is the SHA-256 of a normalized in-memory copy. The returned payload keeps its original key and row order. Matching hashes mean the retrieved export is stable. They do not mean importer idempotency.
+A successful response includes `status`, `retrieved_at`, `payload`, `summary`, `payload_hash`, and `validation`. `summary` contains `delivery_count`, `claim_count`, and `total_rows`. `validation` contains `site_matches`, `dealer_matches`, `contract_valid`, `duplicate_references`, and `draft_rows`. Extra metadata such as dealer identity, hash notes, and findings may remain outside `payload`. `payload` itself is unchanged. `payload_hash` is the SHA-256 of a normalized in-memory copy. The returned payload keeps its original key and row order. Matching hashes mean the retrieved export is stable. They do not mean importer idempotency.
 
 Retrieve Remote Export does not call Connect, Pull Export, `apply_rows()`, `apply_export()`, `mark_successful_sync()`, or `write_sync_log()`. It does not insert, save, submit, cancel, delete, or cache the payload.
 

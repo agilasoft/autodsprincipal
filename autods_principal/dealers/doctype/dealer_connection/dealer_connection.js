@@ -471,6 +471,8 @@ function retrieve_remote_export(frm) {
 
 function show_remote_export_retrieval(result, frm) {
 	const payload = result || {};
+	const summary = payload.summary || {};
+	const validation = payload.validation || {};
 	const source = payload.payload == null ? "" : JSON.stringify(payload.payload, null, 2);
 	const findings = (payload.findings || [])
 		.map((row) => `<li>${diagnostic_text(row && row.message)}</li>`)
@@ -490,8 +492,21 @@ function show_remote_export_retrieval(result, frm) {
 						· <strong>${__("Remote URL")}:</strong> ${diagnostic_text(payload.remote_url)}</p>
 					<p><strong>${__("Site Identifier")}:</strong> ${diagnostic_text(payload.site_identifier)}
 						· <strong>${__("Dealer Code")}:</strong> ${diagnostic_text(payload.dealer_code)}</p>
-					<p><strong>${__("Deliveries")}:</strong> ${diagnostic_text(payload.delivery_count)}
-						· <strong>${__("Claims")}:</strong> ${diagnostic_text(payload.claim_count)}</p>
+					<p><strong>${__("Deliveries")}:</strong> ${diagnostic_text(summary.delivery_count)}
+						· <strong>${__("Claims")}:</strong> ${diagnostic_text(summary.claim_count)}
+						· <strong>${__("Rows")}:</strong> ${diagnostic_text(summary.total_rows)}</p>
+					<p><strong>${__("Site matches")}:</strong> ${diagnostic_text(validation.site_matches)}
+						· <strong>${__("Dealer matches")}:</strong> ${diagnostic_text(validation.dealer_matches)}
+						· <strong>${__("Contract valid")}:</strong> ${diagnostic_text(validation.contract_valid)}</p>
+					<p><strong>${__("Duplicate references")}:</strong> ${diagnostic_text(
+						(validation.duplicate_references || []).join(", ")
+					)}</p>
+					<p><strong>${__("Draft rows")}:</strong> ${diagnostic_text(
+						(validation.draft_rows || [])
+							.map((row) => (row && row.name) || "")
+							.filter(Boolean)
+							.join(", ")
+					)}</p>
 					<p><strong>${__("Payload hash")}:</strong> ${diagnostic_text(payload.payload_hash)}
 						· ${diagnostic_text(payload.hash_algorithm || "")}</p>
 					<p><strong>${__("Findings")}:</strong></p>

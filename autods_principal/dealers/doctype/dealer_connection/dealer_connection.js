@@ -499,14 +499,9 @@ function show_remote_export_retrieval(result, frm) {
 						· <strong>${__("Dealer matches")}:</strong> ${diagnostic_text(validation.dealer_matches)}
 						· <strong>${__("Contract valid")}:</strong> ${diagnostic_text(validation.contract_valid)}</p>
 					<p><strong>${__("Duplicate references")}:</strong> ${diagnostic_text(
-						(validation.duplicate_references || []).join(", ")
+						validation.duplicate_references
 					)}</p>
-					<p><strong>${__("Draft rows")}:</strong> ${diagnostic_text(
-						(validation.draft_rows || [])
-							.map((row) => (row && row.name) || "")
-							.filter(Boolean)
-							.join(", ")
-					)}</p>
+					<p><strong>${__("Draft rows")}:</strong> ${diagnostic_text(validation.draft_rows)}</p>
 					<p><strong>${__("Payload hash")}:</strong> ${diagnostic_text(payload.payload_hash)}
 						· ${diagnostic_text(payload.hash_algorithm || "")}</p>
 					<p><strong>${__("Findings")}:</strong></p>

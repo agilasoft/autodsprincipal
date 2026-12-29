@@ -194,8 +194,10 @@ class TestGetRemoteExport(unittest.TestCase):
 		self.assertTrue(result["validation"]["site_matches"])
 		self.assertTrue(result["validation"]["dealer_matches"])
 		self.assertTrue(result["validation"]["contract_valid"])
-		self.assertEqual(result["validation"]["duplicate_references"], [])
-		self.assertEqual(result["validation"]["draft_rows"], [])
+		self.assertEqual(result["validation"]["duplicate_references"], 0)
+		self.assertEqual(result["validation"]["draft_rows"], 0)
+		self.assertIsInstance(result["validation"]["duplicate_references"], int)
+		self.assertIsInstance(result["validation"]["draft_rows"], int)
 		self.assertTrue(result["payload_hash"])
 		self.assertEqual([call["path"] for call in transport.calls], [LOGIN_PATH, EXPORT_PATH])
 		self.assertTrue(all(call["method"] == "GET" for call in transport.calls))
@@ -340,11 +342,8 @@ class TestGetRemoteExport(unittest.TestCase):
 			)
 		)
 		self.assertEqual(duplicated["status"], "success")
-		self.assertEqual(duplicated["validation"]["duplicate_references"], ["VDN-TEST-0001"])
-		self.assertEqual(
-			duplicated["validation"]["draft_rows"],
-			[{"kind": "claim", "name": "WC-TEST-0001", "docstatus": 0}],
-		)
+		self.assertEqual(duplicated["validation"]["duplicate_references"], 1)
+		self.assertEqual(duplicated["validation"]["draft_rows"], 1)
 		self.assertEqual(duplicated["payload"]["claims"][0]["docstatus"], 0)
 		self.assertNotIn("kind", result["payload"]["deliveries"][0])
 		retrieve_source = (ROOT / "dealer_mgt" / "export_retrieve.py").read_text(encoding="utf-8")

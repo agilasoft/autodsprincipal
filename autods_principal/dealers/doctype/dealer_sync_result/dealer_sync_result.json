@@ -1,0 +1,103 @@
+{
+ "actions": [],
+ "creation": "2026-12-29 00:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "row_number",
+  "source_doctype",
+  "source_reference",
+  "target_doctype",
+  "target_document",
+  "operation",
+  "reason_code",
+  "severity",
+  "message",
+  "source_docstatus",
+  "dependency_reference",
+  "previous_target_document"
+ ],
+ "fields": [
+  {
+   "fieldname": "row_number",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Source Row Number"
+  },
+  {
+   "fieldname": "source_doctype",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Source Document Type"
+  },
+  {
+   "fieldname": "source_reference",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Source Document Reference"
+  },
+  {
+   "fieldname": "target_doctype",
+   "fieldtype": "Data",
+   "label": "Target DocType"
+  },
+  {
+   "fieldname": "target_document",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Target Document"
+  },
+  {
+   "fieldname": "operation",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Operation",
+   "options": "Created\nUpdated\nSkipped\nCancelled\nRejected\nConflict\nUnprocessed"
+  },
+  {
+   "fieldname": "reason_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Reason Code"
+  },
+  {
+   "fieldname": "severity",
+   "fieldtype": "Select",
+   "label": "Severity",
+   "options": "Info\nWarning\nError"
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message"
+  },
+  {
+   "fieldname": "source_docstatus",
+   "fieldtype": "Int",
+   "label": "Source Docstatus"
+  },
+  {
+   "fieldname": "dependency_reference",
+   "fieldtype": "Data",
+   "label": "Dependency Reference"
+  },
+  {
+   "fieldname": "previous_target_document",
+   "fieldtype": "Data",
+   "label": "Previous Target Document"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-29 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Dealers",
+ "name": "Dealer Sync Result",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

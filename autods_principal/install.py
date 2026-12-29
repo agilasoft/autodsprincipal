@@ -25,6 +25,7 @@ def after_migrate():
 	from autods_principal.patches.rename_dealer_network_to_dealer_mgt import execute
 	from autods_principal.patches.rename_desk_icon_to_dealers import execute as rename_icon
 	from autods_principal.patches.rename_principal_settings import execute as rename_settings
+	from autods_principal.patches.mark_legacy_sync_log_stats import execute as mark_legacy_sync_logs
 	from autods_principal.patches.rename_principal_to_dealers import execute as rename_dealers
 
 	execute()
@@ -34,6 +35,7 @@ def after_migrate():
 	move_setup()
 	move_support()
 	rename_icon()
+	mark_legacy_sync_logs()
 
 
 def ensure_roles():

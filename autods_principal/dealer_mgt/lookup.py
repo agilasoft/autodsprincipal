@@ -40,6 +40,17 @@ def appointment_covers_date(dealer, make, on_date):
 	return any(appointment_covers(row.start_date, row.end_date, on_date) for row in rows)
 
 
+def appointment_exists(dealer, make):
+	if not dealer or not make:
+		return False
+	return bool(
+		frappe.db.exists(
+			"Dealer Make Appointment",
+			{"dealer": dealer, "make": make},
+		)
+	)
+
+
 def delivery_duplicate(make, chassis, current_name):
 	if not make or not chassis:
 		return False

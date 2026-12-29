@@ -60,7 +60,8 @@ class TestPrincipalModule(unittest.TestCase):
 		self.assertIn("def push_target(", writeback)
 		self.assertTrue((ROOT / "dealers" / "doctype" / "dealer_sync_log" / "dealer_sync_log.json").exists())
 		receive = (ROOT / "dealers" / "integration.py").read_text(encoding="utf-8")
-		self.assertIn("write_sync_log", receive)
+		self.assertIn("run_logged_import", receive)
+		self.assertIn("persist_import_failure", receive)
 		self.assertIn("rejected", receive)
 
 	def test_app_icon_is_the_autods_mark(self):

@@ -215,6 +215,30 @@ A claim is accepted only after the matching delivery for that chassis is already
 
 Dealer Sync Log records Connect, Pull, inbound receive, and write-back. API secrets are redacted.
 
+## Synchronization reporting
+
+Each import execution gets one execution ID and one Dealer Sync Log summary. Row results are stored on Dealer Sync Result. Raw exports are not stored.
+
+Terminal counters reconcile as:
+
+```text
+total_rows = created + updated + skipped + cancelled + rejected + conflicts + unprocessed
+```
+
+Warnings are counted separately. The importer does not update existing documents, so `updated` stays 0. A skipped row means the source identity was already imported (`ALREADY_IMPORTED`). It does not mean the source content was compared and found unchanged.
+
+Legacy response fields remain: `accepted`, `rejected`, `row_count`, `exceptions`, and `site_identifier`. `accepted` is `created + updated + skipped + cancelled`.
+
+Business outcomes are Success, No Changes, Partial Success, and Failed. Technical status is Complete or Failed. The legacy `outcome` field stays Success or Failed. Partial Success and Failed keep legacy outcome Failed. A valid empty export is No Changes.
+
+`last_successful_sync` advances only for Success and No Changes. Partial Success and Failed do not advance it.
+
+A missing On AutoDS delivery dependency still rejects the claim. Draft delivery still satisfies claim capture. The rejection message is: `No matching non-cancelled retail delivery exists for this dealer and chassis.`
+
+Historical logs without an execution ID keep unknown counters. Desk shows Unknown instead of treating default zeros as verified counts.
+
+Hourly sync inspects each dealer business outcome, continues after a dealer failure, and does not write a second authoritative failure log. Scheduled Job Log stays on framework values.
+
 Temporary HTTPS failures are retried up to three times. Login failures and validation errors are not retried.
 
 ## After a failed send

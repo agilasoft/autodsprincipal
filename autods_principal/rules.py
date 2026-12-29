@@ -65,9 +65,10 @@ BLOCKED_COLUMNS = {
 class PrincipalError(Exception):
 	"""A principal-network record cannot be saved as given."""
 
-	def __init__(self, message, category="configuration"):
+	def __init__(self, message, category="configuration", reason_code=""):
 		super().__init__(message)
 		self.category = category if category in FAILURE_CATEGORIES else "configuration"
+		self.reason_code = reason_code or ""
 
 
 def clean(value):

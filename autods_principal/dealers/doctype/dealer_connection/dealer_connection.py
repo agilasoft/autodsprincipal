@@ -12,14 +12,15 @@ from autods_principal.autods_remote import (
 	redact_secrets,
 	require_https_url,
 )
-from autods_principal.dealer_mgt.autods_apply import apply_rows
 from autods_principal.dealer_mgt.export_preview import preview_remote_export as build_preview_remote_export
 from autods_principal.dealer_mgt.export_retrieve import (
 	retrieve_remote_export as build_retrieve_remote_export,
 	retrieve_remote_export_diagnostics as build_retrieve_remote_export_diagnostics,
 )
+from autods_principal.dealer_mgt.import_run import current_trigger, run_logged_import
 from autods_principal.dealer_mgt.lookup import dealer_row, preview_local_snapshot
-from autods_principal.dealer_mgt.sync_log import mark_successful_sync, write_sync_log
+from autods_principal.dealer_mgt.sync_log import persist_import_failure, write_sync_log
+from autods_principal.dealer_mgt.sync_result import ImportInterrupted, new_execution_id
 from autods_principal.rules import (
 	PASSWORD_REPLACED,
 	PrincipalError,
@@ -250,47 +251,48 @@ class DealerConnection(Document):
 		self.check_permission("write")
 		payload = self.connection_payload()
 		secrets = (payload["api_key"], payload["api_secret"])
+		trigger = current_trigger("Manual Pull")
+		execution_id = new_execution_id()
 		try:
 			if not self.enabled:
 				raise PrincipalError("The Dealer Connection is not enabled.")
 			if not credentials_bound_to(payload["autods_url"], payload.get("credential_destination")):
 				raise PrincipalError("Stored credentials are not authorized for this endpoint.")
 			export = fetch_export(payload)
-			result = apply_rows(self.dealer, export, allow_empty=True, idempotent=True)
-			if result.get("rejected"):
-				write_sync_log(
-					direction="Pull",
-					dealer=self.dealer,
-					document_type="Dealer Connection",
-					local_name=self.name,
-					outcome="Failed",
-					message="Accepted {0}, rejected {1}.".format(result.get("accepted"), result.get("rejected")),
-					secrets=secrets,
-				)
-			else:
-				write_sync_log(
-					direction="Pull",
-					dealer=self.dealer,
-					document_type="Dealer Connection",
-					local_name=self.name,
-					outcome="Success",
-					message="Accepted {0} of {1}.".format(result.get("accepted"), result.get("row_count")),
-					secrets=secrets,
-				)
-				mark_successful_sync(self.dealer)
-			return result
 		except PrincipalError as exc:
 			message = redact_secrets(str(exc), secrets)
-			write_sync_log(
+			persist_import_failure(
 				direction="Pull",
 				dealer=self.dealer,
 				document_type="Dealer Connection",
 				local_name=self.name,
-				outcome="Failed",
 				message=message,
 				secrets=secrets,
+				execution_id=execution_id,
+				trigger_type=trigger,
+				connection=self.name,
 			)
+			try:
+				frappe.db.commit()
+			except Exception:
+				pass
 			frappe.throw(_(message))
+		try:
+			return run_logged_import(
+				dealer=self.dealer,
+				payload=export,
+				direction="Pull",
+				document_type="Dealer Connection",
+				local_name=self.name,
+				connection=self.name,
+				trigger_type=trigger,
+				secrets=secrets,
+				allow_empty=True,
+				idempotent=True,
+				commit_on_failure=True,
+			)
+		except (PrincipalError, ImportInterrupted) as exc:
+			frappe.throw(_(redact_secrets(str(exc), secrets)))
 
 
 def _require_authenticated():

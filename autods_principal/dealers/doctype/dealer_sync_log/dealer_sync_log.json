@@ -20,6 +20,7 @@
   "started_at",
   "completed_at",
   "duration",
+  "failure_reason_code",
   "structured_result",
   "stats_available",
   "total_rows",
@@ -126,6 +127,12 @@
    "fieldname": "duration",
    "fieldtype": "Float",
    "label": "Duration"
+  },
+  {
+   "fieldname": "failure_reason_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Failure Reason Code"
   },
   {
    "default": "0",

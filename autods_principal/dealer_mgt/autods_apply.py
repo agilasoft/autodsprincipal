@@ -60,19 +60,40 @@ def apply_export(export):
 	if not export.payload_file:
 		frappe.throw(_("Attach an AutoDS export file."))
 	_check_apply_role()
-	from autods_principal.dealer_mgt.sync_log import persist_import_execution
+	from autods_principal.dealer_mgt.import_run import run_logged_import
+	from autods_principal.dealer_mgt.sync_log import persist_import_failure
+	from autods_principal.dealer_mgt.sync_result import new_execution_id, reason_code_for
 
+	execution_id = new_execution_id()
 	try:
-		result = apply_rows(
-			export.dealer,
-			_read_payload(export.payload_file),
+		payload = _read_payload(export.payload_file)
+		result = run_logged_import(
+			dealer=export.dealer,
+			payload=payload,
+			direction="In",
+			document_type="AutoDS Export",
+			local_name=export.name,
+			trigger_type="File Import",
 			allow_empty=False,
 			idempotent=False,
-			trigger_type="File Import",
+			commit_on_failure=False,
+			execution_id=execution_id,
 		)
 	except PrincipalError as exc:
 		frappe.throw(_(str(exc)))
 	except ImportInterrupted as exc:
+		frappe.throw(_(str(exc)))
+	except Exception as exc:
+		persist_import_failure(
+			direction="In",
+			dealer=export.dealer,
+			document_type="AutoDS Export",
+			local_name=export.name,
+			message=str(exc),
+			execution_id=execution_id,
+			trigger_type="File Import",
+			reason_code=reason_code_for(exc),
+		)
 		frappe.throw(_(str(exc)))
 	export.exceptions = []
 	for item in result["exceptions"]:
@@ -89,15 +110,6 @@ def apply_export(export):
 	export.rejected_count = result["rejected"]
 	export.site_identifier = result["site_identifier"]
 	export.save()
-	persist_import_execution(
-		result,
-		direction="In",
-		dealer=export.dealer,
-		document_type="AutoDS Export",
-		local_name=export.name,
-		connection="",
-		trigger_type="File Import",
-	)
 	return result
 
 

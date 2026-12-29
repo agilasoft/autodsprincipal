@@ -52,7 +52,7 @@ On the principal site:
 ## Tests
 
 ```bash
-python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_diagnose_remote_settings autods_principal.test_preview_remote_export autods_principal.test_get_remote_export autods_principal.test_sync_reporting autods_principal.test_dealer_connectivity autods_principal.test_site_integration autods_principal.test_dealer_migration_db autods_principal.test_dealer_connection_db autods_principal.test_sync_reporting_db
+python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_diagnose_remote_settings autods_principal.test_preview_remote_export autods_principal.test_get_remote_export autods_principal.test_sync_reporting autods_principal.test_sync_reporting_corrections autods_principal.test_dealer_connectivity autods_principal.test_site_integration autods_principal.test_dealer_migration_db autods_principal.test_dealer_connection_db autods_principal.test_sync_reporting_db
 ```
 
 These tests do not need a Frappe site, except `test_dealer_migration_db` and `test_dealer_connection_db`, which run only when `AUTODS_TEST_ENV=1` and a local Frappe site is configured. They refuse production sites and do not call a live dealer site. See `docs/dealer-connectivity.md`.

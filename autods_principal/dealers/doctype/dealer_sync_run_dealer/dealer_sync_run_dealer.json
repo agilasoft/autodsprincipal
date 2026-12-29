@@ -1,0 +1,80 @@
+{
+ "actions": [],
+ "creation": "2026-12-29 00:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "dealer",
+  "dealer_connection",
+  "execution_id",
+  "sync_log",
+  "business_outcome",
+  "technical_status",
+  "stats_available",
+  "failure_reason_code"
+ ],
+ "fields": [
+  {
+   "fieldname": "dealer",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Dealer",
+   "options": "Network Dealer"
+  },
+  {
+   "fieldname": "dealer_connection",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Dealer Connection",
+   "options": "Dealer Connection"
+  },
+  {
+   "fieldname": "execution_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Execution ID"
+  },
+  {
+   "fieldname": "sync_log",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Dealer Sync Log",
+   "options": "Dealer Sync Log"
+  },
+  {
+   "fieldname": "business_outcome",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Business Outcome"
+  },
+  {
+   "fieldname": "technical_status",
+   "fieldtype": "Data",
+   "label": "Technical Status"
+  },
+  {
+   "default": "0",
+   "fieldname": "stats_available",
+   "fieldtype": "Check",
+   "label": "Stats Available"
+  },
+  {
+   "fieldname": "failure_reason_code",
+   "fieldtype": "Data",
+   "label": "Failure Reason Code"
+  }
+ ],
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-29 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Dealers",
+ "name": "Dealer Sync Run Dealer",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

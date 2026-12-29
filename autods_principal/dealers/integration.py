@@ -93,8 +93,5 @@ def receive_export(site_identifier=None, dealer=None, deliveries=None, claims=No
 				execution_id=execution_id,
 				trigger_type="Inbound Export",
 			)
-			try:
-				frappe.db.commit()
-			except Exception:
-				pass
+			frappe.db.commit()
 		frappe.throw(_(str(exc)))

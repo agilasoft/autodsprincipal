@@ -90,6 +90,7 @@ class FakeDoc:
 		self.name = values.get("name")
 		self.docstatus = int(values.get("docstatus") or 0)
 		self.results = []
+		self.dealers = []
 
 	def __getattr__(self, item):
 		if item in self._values:
@@ -104,6 +105,7 @@ class FakeDoc:
 				"Retail Delivery Report": "RDR-TEST-",
 				"Network Warranty Claim": "NWC-TEST-",
 				"Dealer Sync Log": "DSL-TEST-",
+				"Dealer Sync Run": "DSRUN-TEST-",
 			}.get(doctype, "DOC-")
 			self.name = prefix + str(self._store.seq[doctype]).zfill(4)
 			self._values["name"] = self.name
@@ -118,8 +120,11 @@ class FakeDoc:
 		self._values["modified"] = self._store.clock
 
 	def append(self, field, values):
-		self.results.append(values)
 		self._values.setdefault(field, []).append(values)
+		if field == "results":
+			self.results.append(values)
+		elif field == "dealers":
+			self.dealers = self._values[field]
 
 	def get(self, key, default=None):
 		return self._values.get(key, default)
@@ -145,6 +150,8 @@ class FakeDB:
 		return None
 
 	def has_column(self, doctype, fieldname):
+		if fieldname in ("results", "dealers"):
+			return False
 		return True
 
 	def set_value(self, doctype, name, field, value, update_modified=True):
@@ -154,11 +161,22 @@ class FakeDB:
 			self.store.sync_stamps.append((name, field, value))
 
 	def commit(self):
+		if self.store.fail_commit:
+			raise RuntimeError("synthetic commit failure")
 		self.store.commits += 1
+		self.store.snapshot()
 
-	def rollback(self):
+	def rollback(self, save_point=None):
+		if self.store.fail_rollback:
+			raise RuntimeError("synthetic rollback failure")
 		self.store.rollbacks += 1
-		self.store.rollback_to_savepoint()
+		self.store.rollback_to_savepoint(save_point)
+
+	def savepoint(self, name):
+		self.store.savepoints[name] = self.store.capture()
+
+	def release_savepoint(self, name):
+		self.store.savepoints.pop(name, None)
 
 	def sql(self, query):
 		self.store.sql.append(query)
@@ -183,6 +201,9 @@ class FakeStore:
 		self.sync_stamps = []
 		self.logs = []
 		self.savepoint = None
+		self.savepoints = {}
+		self.fail_commit = False
+		self.fail_rollback = False
 		self._seed()
 
 	def _seed(self):
@@ -211,19 +232,28 @@ class FakeStore:
 			},
 		)
 
-	def snapshot(self):
-		self.savepoint = {
+	def capture(self):
+		return {
 			"docs": dict(self.docs),
 			"inserted": list(self.inserted),
 			"seq": dict(self.seq),
 		}
 
-	def rollback_to_savepoint(self):
-		if not self.savepoint:
+	def restore(self, state):
+		if not state:
 			return
-		self.docs = dict(self.savepoint["docs"])
-		self.inserted = list(self.savepoint["inserted"])
-		self.seq = dict(self.savepoint["seq"])
+		self.docs = dict(state["docs"])
+		self.inserted = list(state["inserted"])
+		self.seq = dict(state["seq"])
+
+	def snapshot(self):
+		self.savepoint = self.capture()
+
+	def rollback_to_savepoint(self, save_point=None):
+		if save_point:
+			self.restore(self.savepoints.get(save_point))
+			return
+		self.restore(self.savepoint)
 
 	def count(self, doctype):
 		return sum(1 for dt, _name in self.docs if dt == doctype)
@@ -293,15 +323,35 @@ def _install_frappe_stub():
 	def delete_doc(doctype, name, force=False, ignore_permissions=False):
 		STORE.docs.pop((doctype, name), None)
 
+	def get_meta(doctype):
+		tables = {
+			"Dealer Sync Log": {"results": "Dealer Sync Result"},
+			"Dealer Sync Run": {"dealers": "Dealer Sync Run Dealer"},
+		}
+
+		class Meta:
+			def get_field(self, fieldname):
+				child = tables.get(doctype, {}).get(fieldname)
+				if child:
+					return types.SimpleNamespace(fieldtype="Table", options=child)
+				if STORE.__dict__.get("missing_table_field") and fieldname == "results":
+					return None
+				return types.SimpleNamespace(fieldtype="Data", options="")
+
+		return Meta()
+
 	frappe.get_doc = get_doc
 	frappe.get_all = get_all
 	frappe.delete_doc = delete_doc
+	frappe.get_meta = get_meta
 	for module_name in (
 		"autods_principal.dealer_mgt.lookup",
 		"autods_principal.dealer_mgt.autods_apply",
 		"autods_principal.dealer_mgt.sync_log",
 		"autods_principal.dealer_mgt.import_run",
 		"autods_principal.dealer_mgt.sync",
+		"autods_principal.dealers.doctype.dealer_connection.dealer_connection",
+		"autods_principal.dealer_mgt.autods_apply",
 	):
 		module = sys.modules.get(module_name)
 		if module is not None:
@@ -558,6 +608,7 @@ class TestSchedulerAndLogging(unittest.TestCase):
 		self.assertIn("scheduler_aggregate", source)
 		self.assertIn("result = doc.pull_export()", source)
 		self.assertNotIn("write_sync_log", source)
+		self.assertIn("persist_scheduler_run", source)
 		self.assertIn("Scheduled Pull", source)
 
 	def test_read_only_paths_do_not_write_results(self):
@@ -635,7 +686,16 @@ class TestSchedulerAndLogging(unittest.TestCase):
 		}
 		frappe.db.exists = lambda doctype, name=None: True
 		frappe.get_all = lambda *args, **kwargs: ["CONN-1", "CONN-2"]
-		frappe.get_doc = lambda doctype, name: docs[name]
+		original_get_doc = frappe.get_doc
+
+		def get_doc(*args, **kwargs):
+			if args and isinstance(args[0], dict):
+				return original_get_doc(*args, **kwargs)
+			if len(args) >= 2 and args[0] == "Dealer Connection":
+				return docs[args[1]]
+			return original_get_doc(*args, **kwargs)
+
+		frappe.get_doc = get_doc
 		sync.frappe = frappe
 		summary = sync.pull_enabled_connections()
 		self.assertEqual(summary["eligible_dealers"], 2)
@@ -784,7 +844,7 @@ class TestLoggedImportPersistence(unittest.TestCase):
 			trigger_type="Manual Pull",
 		)
 		log = [doc for (dt, _n), doc in STORE.docs.items() if dt == "Dealer Sync Log"][0]
-		self.assertEqual(log._values.get("structured_result"), 0)
+		self.assertEqual(log._values.get("structured_result"), 1)
 		self.assertNotEqual(log._values.get("stats_available"), 1)
 
 

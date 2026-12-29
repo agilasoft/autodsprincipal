@@ -96,6 +96,19 @@ class ImportInterrupted(Exception):
 		self.reason_code = REASON_UNEXPECTED_IMPORT_ERROR
 
 
+class SyncExecutionError(PrincipalError):
+	"""Import or retrieval failed after a structured summary was persisted."""
+
+	def __init__(self, message, result=None, category="configuration", reason_code=""):
+		result = result or {}
+		super().__init__(
+			message,
+			category=category,
+			reason_code=reason_code or result.get("reason_code") or REASON_UNEXPECTED_IMPORT_ERROR,
+		)
+		self.result = result
+
+
 def new_execution_id():
 	import uuid
 
@@ -345,6 +358,8 @@ def build_import_result(
 		"dealer": dealer or "",
 		"connection": connection or "",
 		"message": summary_message(counters, outcome),
+		"structured_result": 1,
+		"reason_code": "",
 	}
 	payload.update(counters)
 	payload["legacy_outcome"] = legacy_outcome(outcome)
@@ -368,6 +383,34 @@ def mark_uncommitted_as_unprocessed(results):
 	return rewritten
 
 
+KNOWN_COUNTER_KEYS = (
+	"created",
+	"updated",
+	"skipped",
+	"cancelled",
+	"rejected",
+	"conflicts",
+	"unprocessed",
+	"warnings",
+	"total_rows",
+)
+
+
+def classify_scheduler_outcome(outcomes):
+	"""Classify a scheduler aggregate from explicit dealer business outcomes."""
+	values = list(outcomes or [])
+	if not values:
+		return "No Changes"
+	unique = set(values)
+	if unique == {"Failed"}:
+		return "Failed"
+	if "Partial Success" in unique or "Failed" in unique:
+		return "Partial Success"
+	if "Success" in unique:
+		return "Success"
+	return "No Changes"
+
+
 def scheduler_aggregate(dealer_results):
 	summary = {
 		"eligible_dealers": 0,
@@ -376,6 +419,9 @@ def scheduler_aggregate(dealer_results):
 		"partial_dealers": 0,
 		"failed_dealers": 0,
 		"deferred_dealers": 0,
+		"dealers_with_known_stats": 0,
+		"dealers_with_unknown_stats": 0,
+		"aggregate_stats_complete": 1,
 		"created": 0,
 		"updated": 0,
 		"skipped": 0,
@@ -385,6 +431,15 @@ def scheduler_aggregate(dealer_results):
 		"unprocessed": 0,
 		"warnings": 0,
 		"total_rows": 0,
+		"known_created": 0,
+		"known_updated": 0,
+		"known_skipped": 0,
+		"known_cancelled": 0,
+		"known_rejected": 0,
+		"known_conflicts": 0,
+		"known_unprocessed": 0,
+		"known_warnings": 0,
+		"known_total_rows": 0,
 		"technical_status": "Complete",
 		"outcome": "No Changes",
 		"dealers": [],
@@ -405,19 +460,15 @@ def scheduler_aggregate(dealer_results):
 			summary["partial_dealers"] += 1
 		else:
 			summary["failed_dealers"] += 1
-		if item.get("stats_available") and item.get("total_rows") is not None:
-			for key in (
-				"created",
-				"updated",
-				"skipped",
-				"cancelled",
-				"rejected",
-				"conflicts",
-				"unprocessed",
-				"warnings",
-				"total_rows",
-			):
-				summary[key] += int(item.get(key) or 0)
+		known = bool(item.get("stats_available")) and item.get("total_rows") is not None
+		if known:
+			summary["dealers_with_known_stats"] += 1
+			for key in KNOWN_COUNTER_KEYS:
+				value = int(item.get(key) or 0)
+				summary[key] += value
+				summary["known_" + key] += value
+		else:
+			summary["dealers_with_unknown_stats"] += 1
 		summary["dealers"].append(
 			{
 				"dealer": item.get("dealer") or "",
@@ -426,20 +477,15 @@ def scheduler_aggregate(dealer_results):
 				"sync_log": item.get("sync_log") or "",
 				"outcome": outcome,
 				"technical_status": item.get("technical_status") or "",
+				"stats_available": 1 if known else 0,
+				"reason_code": item.get("reason_code") or item.get("failure_reason_code") or "",
 			}
 		)
 	if technical_failed:
 		summary["technical_status"] = "Failed"
-	if not outcomes:
-		summary["outcome"] = "No Changes"
-	elif all(value == "Success" for value in outcomes):
-		summary["outcome"] = "Success"
-	elif all(value == "No Changes" for value in outcomes):
-		summary["outcome"] = "No Changes"
-	elif all(value == "Failed" for value in outcomes):
-		summary["outcome"] = "Failed"
-	elif any(value in ("Success", "No Changes", "Partial Success") for value in outcomes):
-		summary["outcome"] = "Partial Success"
-	else:
-		summary["outcome"] = "Failed"
+	if summary["dealers_with_unknown_stats"]:
+		summary["aggregate_stats_complete"] = 0
+	elif not summary["eligible_dealers"]:
+		summary["aggregate_stats_complete"] = 1
+	summary["outcome"] = classify_scheduler_outcome(outcomes)
 	return summary

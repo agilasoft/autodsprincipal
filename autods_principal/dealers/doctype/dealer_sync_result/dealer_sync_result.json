@@ -15,6 +15,7 @@
   "severity",
   "message",
   "source_docstatus",
+  "source_docstatus_known",
   "dependency_reference",
   "previous_target_document"
  ],
@@ -75,7 +76,14 @@
   {
    "fieldname": "source_docstatus",
    "fieldtype": "Int",
+   "in_list_view": 1,
    "label": "Source Docstatus"
+  },
+  {
+   "default": "0",
+   "fieldname": "source_docstatus_known",
+   "fieldtype": "Check",
+   "label": "Source Docstatus Known"
   },
   {
    "fieldname": "dependency_reference",

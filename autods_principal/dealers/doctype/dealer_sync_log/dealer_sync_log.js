@@ -1,8 +1,29 @@
 frappe.ui.form.on("Dealer Sync Log", {
 	refresh(frm) {
 		render_sync_counts(frm);
+		format_source_docstatus(frm);
 	},
 });
+
+function source_docstatus_label(row) {
+	if (!row || !cint(row.source_docstatus_known)) {
+		return __("Unknown");
+	}
+	const labels = { 0: __("Draft"), 1: __("Submitted"), 2: __("Cancelled") };
+	return labels[cint(row.source_docstatus)] || __("Unknown");
+}
+
+function format_source_docstatus(frm) {
+	const grid = frm.fields_dict.results && frm.fields_dict.results.grid;
+	if (!grid) {
+		return;
+	}
+	const field = grid.get_docfield && grid.get_docfield("source_docstatus");
+	if (field) {
+		field.formatter = (value, df, options, doc) => frappe.utils.escape_html(source_docstatus_label(doc || {}));
+	}
+	grid.refresh();
+}
 
 function sync_text(value) {
 	return frappe.utils.escape_html(value == null ? "" : String(value));

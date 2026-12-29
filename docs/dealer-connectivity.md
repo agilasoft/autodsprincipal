@@ -60,7 +60,7 @@ After migrate, confirm each On AutoDS Network Dealer has an API Base URL derived
 Automated tests:
 
 ```bash
-python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_diagnose_remote_settings autods_principal.test_preview_remote_export autods_principal.test_get_remote_export autods_principal.test_sync_reporting autods_principal.test_sync_reporting_corrections autods_principal.test_dealer_connectivity autods_principal.test_site_integration autods_principal.test_dealer_migration_db autods_principal.test_dealer_connection_db autods_principal.test_sync_reporting_db
+python3 -m unittest autods_principal.test_rules autods_principal.test_autods_contract autods_principal.test_principal_module autods_principal.test_autods_remote autods_principal.test_diagnose_remote_settings autods_principal.test_preview_remote_export autods_principal.test_get_remote_export autods_principal.test_sync_reporting autods_principal.test_sync_reporting_corrections autods_principal.test_rel_012_source_docstatus autods_principal.test_dealer_connectivity autods_principal.test_site_integration autods_principal.test_dealer_migration_db autods_principal.test_dealer_connection_db autods_principal.test_sync_reporting_db
 ```
 
 Those tests mock outbound HTTP or use a local HTTPS stub. They do not call a live dealer site. Frappe DB tests run only when `AUTODS_TEST_ENV=1`, `FRAPPE_SITE`, and `FRAPPE_BENCH` are set, and they refuse production site names. A skipped mandatory DB test is missing verification.

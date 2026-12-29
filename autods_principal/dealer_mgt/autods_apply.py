@@ -14,6 +14,7 @@ from autods_principal.autods_contract import (
 	inspect_export_payload,
 	map_claim,
 	map_delivery,
+	normalize_source_docstatus,
 	require_autods_dealer,
 )
 from autods_principal.dealer_mgt.lookup import (
@@ -138,6 +139,7 @@ def apply_rows(
 	for index, (kind, row) in enumerate(rows, start=1):
 		source_doctype = DELIVERY_DOCTYPE if kind == "delivery" else CLAIM_DOCTYPE
 		source_reference = clean(row.get("name"))
+		source_docstatus = _row_source_docstatus(row)
 		try:
 			if kind == "delivery":
 				outcome = _accept_delivery(dealer_name, dealer, row, idempotent=idempotent)
@@ -146,12 +148,7 @@ def apply_rows(
 			outcome["row_number"] = index
 			outcome["source_doctype"] = source_doctype
 			outcome["source_reference"] = source_reference
-			if row.get("docstatus") not in (None, ""):
-				try:
-					outcome["source_docstatus"] = int(row.get("docstatus"))
-				except (TypeError, ValueError):
-					outcome["source_docstatus"] = None
-			results.append(outcome)
+			results.append(_stamp_source_docstatus(outcome, source_docstatus))
 		except PrincipalError as exc:
 			message = str(exc)
 			reason = reason_code_for(exc, default=REASON_UNEXPECTED_IMPORT_ERROR)
@@ -171,6 +168,7 @@ def apply_rows(
 					reason_code=reason,
 					message=message,
 					severity="Error",
+					source_docstatus=source_docstatus,
 				)
 			)
 		except Exception as exc:
@@ -183,6 +181,7 @@ def apply_rows(
 					reason_code=REASON_UNEXPECTED_IMPORT_ERROR,
 					message="The import stopped before this row was processed.",
 					severity="Error",
+					source_docstatus=source_docstatus,
 				)
 			)
 			for later_index, (later_kind, later_row) in enumerate(rows[index:], start=index + 1):
@@ -195,6 +194,7 @@ def apply_rows(
 						reason_code=REASON_UNEXPECTED_IMPORT_ERROR,
 						message="The import stopped before this row was processed.",
 						severity="Error",
+						source_docstatus=_row_source_docstatus(later_row),
 					)
 				)
 			partial = build_import_result(
@@ -364,6 +364,19 @@ def _accept_claim(dealer_name, dealer, row, *, idempotent):
 		message="Network warranty claim created.",
 		dependency_reference=mapped["chassis"],
 	)
+
+
+def _row_source_docstatus(row):
+	if not isinstance(row, dict):
+		return None
+	return normalize_source_docstatus(row.get("docstatus"))
+
+
+def _stamp_source_docstatus(outcome, source_docstatus):
+	stamped = dict(outcome or {})
+	stamped["source_docstatus"] = source_docstatus
+	stamped["source_docstatus_known"] = 0 if source_docstatus is None else 1
+	return stamped
 
 
 def _cancel_or_drop(doctype, name):

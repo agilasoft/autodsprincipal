@@ -103,6 +103,88 @@ class TestSyncReportingDB(unittest.TestCase):
 		frappe.delete_doc("Dealer Sync Log", name, force=True, ignore_permissions=True)
 		frappe.db.commit()
 
+	def test_rel_012_t11_reload_source_docstatus_and_known(self):
+		import frappe
+
+		from autods_principal.dealer_mgt.sync_log import persist_import_execution
+		from autods_principal.dealer_mgt.sync_result import build_import_result, row_result
+
+		self.assertTrue(frappe.db.has_column("Dealer Sync Result", "source_docstatus"))
+		self.assertTrue(frappe.db.has_column("Dealer Sync Result", "source_docstatus_known"))
+		results = [
+			row_result(
+				row_number=1,
+				source_doctype="Vehicle Delivery Note",
+				source_reference="VDN-TEST-0001",
+				target_document="RDR-TEST-0001",
+				operation="skipped",
+				reason_code="ALREADY_IMPORTED",
+				message="already imported",
+				source_docstatus=1,
+			),
+			row_result(
+				row_number=2,
+				source_doctype="Warranty Claim",
+				source_reference="WC-TEST-0003",
+				operation="rejected",
+				reason_code="MISSING_DELIVERY_DEPENDENCY",
+				message="No matching non-cancelled retail delivery exists for this dealer and chassis.",
+				source_docstatus=1,
+			),
+			row_result(
+				row_number=3,
+				source_doctype="Vehicle Delivery Note",
+				source_reference="VDN-TEST-0002",
+				operation="cancelled",
+				reason_code="SOURCE_CANCELLED",
+				message="cancelled",
+				source_docstatus=2,
+			),
+			row_result(
+				row_number=4,
+				source_doctype="Vehicle Delivery Note",
+				source_reference="VDN-TEST-0008",
+				operation="rejected",
+				reason_code="INVALID_SOURCE_DOCSTATUS",
+				message="Only a submitted Vehicle Delivery Note is a network fact.",
+				source_docstatus=0,
+			),
+			row_result(
+				row_number=5,
+				source_doctype="Warranty Claim",
+				source_reference="WC-TEST-0099",
+				operation="unprocessed",
+				reason_code="UNEXPECTED_IMPORT_ERROR",
+				message="unprocessed",
+			),
+		]
+		payload = build_import_result(results=results, execution_id="exec-db-rel-012")
+		name = persist_import_execution(
+			payload,
+			direction="Pull",
+			dealer="",
+			document_type="Dealer Connection",
+			local_name="CONN-TEST",
+			trigger_type="Manual Pull",
+		)
+		frappe.db.commit()
+		reloaded = frappe.get_doc("Dealer Sync Log", name)
+		self.assertEqual(len(reloaded.results), 5)
+		by_row = {int(row.row_number): row for row in reloaded.results}
+		self.assertEqual(by_row[1].source_docstatus, 1)
+		self.assertEqual(by_row[1].source_docstatus_known, 1)
+		self.assertEqual(by_row[2].source_docstatus, 1)
+		self.assertEqual(by_row[2].source_docstatus_known, 1)
+		self.assertEqual(by_row[2].reason_code, "MISSING_DELIVERY_DEPENDENCY")
+		self.assertEqual(by_row[3].source_docstatus, 2)
+		self.assertEqual(by_row[3].source_docstatus_known, 1)
+		self.assertEqual(by_row[4].source_docstatus, 0)
+		self.assertEqual(by_row[4].source_docstatus_known, 1)
+		self.assertEqual(by_row[5].source_docstatus_known, 0)
+		self.assertNotEqual(by_row[5].source_docstatus_known, 1)
+		frappe.delete_doc("Dealer Sync Log", name, force=True, ignore_permissions=True)
+		frappe.db.commit()
+
 	def test_rel_004_reload_scheduler_aggregate(self):
 		import frappe
 

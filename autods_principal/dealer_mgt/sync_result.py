@@ -127,12 +127,14 @@ def row_result(
 	message,
 	severity="Info",
 	source_docstatus=None,
+	source_docstatus_known=None,
 	dependency_reference="",
 	previous_target_document="",
 	warning=0,
 ):
 	if operation not in OPERATIONS:
 		raise ValueError("Unsupported row operation.")
+	status, known = _source_status_pair(source_docstatus, source_docstatus_known)
 	return {
 		"row_number": row_number,
 		"source_doctype": source_doctype or "",
@@ -143,11 +145,21 @@ def row_result(
 		"reason_code": reason_code or "",
 		"message": message or "",
 		"severity": severity or "Info",
-		"source_docstatus": source_docstatus,
+		"source_docstatus": status,
+		"source_docstatus_known": known,
 		"dependency_reference": dependency_reference or "",
 		"previous_target_document": previous_target_document or "",
 		"warning": 1 if warning else 0,
 	}
+
+
+def _source_status_pair(source_docstatus, source_docstatus_known=None):
+	"""Keep a verified 0/1/2 status distinct from an unknown value."""
+	if isinstance(source_docstatus, bool) or source_docstatus not in (0, 1, 2):
+		return None, 0
+	if source_docstatus_known in (0, "0", False):
+		return None, 0
+	return source_docstatus, 1
 
 
 def reason_code_for(exc, default=REASON_UNEXPECTED_IMPORT_ERROR):

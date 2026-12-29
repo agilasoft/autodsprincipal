@@ -98,23 +98,23 @@ def write_sync_log(
 				reason_code="UNEXPECTED_IMPORT_ERROR",
 			)
 		for item in results:
-			doc.append(
-				"results",
-				{
-					"row_number": item.get("row_number"),
-					"source_doctype": item.get("source_doctype") or "",
-					"source_reference": redact_secrets(item.get("source_reference") or "", secrets),
-					"target_doctype": item.get("target_doctype") or "",
-					"target_document": item.get("target_document") or "",
-					"operation": _operation_label(item.get("operation")),
-					"reason_code": item.get("reason_code") or "",
-					"message": redact_secrets(item.get("message") or "", secrets),
-					"severity": item.get("severity") or "Info",
-					"source_docstatus": item.get("source_docstatus"),
-					"dependency_reference": item.get("dependency_reference") or "",
-					"previous_target_document": item.get("previous_target_document") or "",
-				},
-			)
+			child = {
+				"row_number": item.get("row_number"),
+				"source_doctype": item.get("source_doctype") or "",
+				"source_reference": redact_secrets(item.get("source_reference") or "", secrets),
+				"target_doctype": item.get("target_doctype") or "",
+				"target_document": item.get("target_document") or "",
+				"operation": _operation_label(item.get("operation")),
+				"reason_code": item.get("reason_code") or "",
+				"message": redact_secrets(item.get("message") or "", secrets),
+				"severity": item.get("severity") or "Info",
+				"source_docstatus": _persisted_source_docstatus(item),
+				"dependency_reference": item.get("dependency_reference") or "",
+				"previous_target_document": item.get("previous_target_document") or "",
+			}
+			if _child_has_field("source_docstatus_known"):
+				child["source_docstatus_known"] = _persisted_source_docstatus_known(item)
+			doc.append("results", child)
 	doc.insert(ignore_permissions=True)
 	if structured_result and results and len(getattr(doc, "results", []) or []) != len(results):
 		raise PrincipalError(
@@ -316,6 +316,32 @@ def _has_field(fieldname):
 		return bool(frappe.db.has_column("Dealer Sync Log", fieldname))
 	except Exception:
 		return False
+
+
+def _child_has_field(fieldname):
+	try:
+		meta = frappe.get_meta(CHILD_RESULT_DOCTYPE)
+		return bool(meta and meta.get_field(fieldname))
+	except Exception:
+		return False
+
+
+def _persisted_source_docstatus_known(item):
+	if item.get("source_docstatus_known") in (1, "1", True):
+		status = item.get("source_docstatus")
+		if status in (0, 1, 2) and not isinstance(status, bool):
+			return 1
+	status = item.get("source_docstatus")
+	if item.get("source_docstatus_known") in (None, "") and status in (0, 1, 2) and not isinstance(status, bool):
+		return 1
+	return 0
+
+
+def _persisted_source_docstatus(item):
+	"""Store a verified status. Unknown stays 0 on the Int column and known=0."""
+	if _persisted_source_docstatus_known(item):
+		return item.get("source_docstatus")
+	return 0
 
 
 def _has_table_field(fieldname, child_doctype):

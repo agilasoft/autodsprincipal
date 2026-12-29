@@ -57,6 +57,23 @@ BLOCKED_EXPORT_FIELDS = BLOCKED_COLUMNS | {
 }
 
 
+def normalize_source_docstatus(value):
+	"""Return 0, 1, or 2 from a source document status, or None if unknown.
+
+	Rejects bool. Accepts int 0/1/2 and stripped strings "0"/"1"/"2".
+	Does not truncate other numeric values into a valid status.
+	"""
+	if isinstance(value, bool) or value is None:
+		return None
+	if isinstance(value, int):
+		return value if value in (0, 1, 2) else None
+	if isinstance(value, str):
+		text = value.strip()
+		if text in ("0", "1", "2"):
+			return int(text)
+	return None
+
+
 def inspect_export_header(payload, *, dealer_site, allow_empty=False):
 	"""Validate the export envelope. Row inspection stays in inspect_export_payload."""
 	if not isinstance(payload, dict):

@@ -75,6 +75,12 @@ Principal pulls the dealer export from:
 https://dealer.example/api/method/autods.principal_management.principal_export.get_export
 ```
 
+The same AutoDS app also publishes a System Manager diagnostics method:
+
+```text
+https://dealer.example/api/method/autods.principal_management.principal_export.get_export_diagnostics
+```
+
 Principal writes a decision or target to:
 
 ```text
@@ -124,7 +130,8 @@ Connect must log in and receive a successful principal ping. A Principal app sit
    - Enabled
 7. Use Connect. If Connect authenticates but identity is uncertain, use Diagnose Remote Settings.
 8. Use Preview Remote Export on the saved Dealer Connection before Pull Export. Preview retrieves the remote export with the stored credentials and reports Make codes, chassis dependencies, master data gaps, and import blockers. It does not import rows, change last Connect status, write a sync log, or create Make or appointment records.
-9. Correct missing Make codes and dealer appointments on the normal forms after confirming the codes and authorized dates. Preview again, then Pull Export.
+9. Use Retrieve Remote Export when you need the complete permitted source payload. That action is read-only and does not map or import rows.
+10. Correct missing Make codes and dealer appointments on the normal forms after confirming the codes and authorized dates. Preview again, then Pull Export.
 
 If Connect authenticates but the export fails, use Diagnose Remote Settings on the saved Dealer Connection. That read-only check logs in, reads only Site Identifier and Dealer Code from remote Principal Settings, and compares them with the linked Network Dealer. It does not change last Connect status, write a sync log, or pull export data.
 
@@ -160,13 +167,40 @@ Recommended workflow:
 1. Diagnose Remote Settings.
 2. Connect.
 3. Preview Remote Export.
-4. Review master data gaps.
-5. Confirm Make codes and dealer authorization.
-6. Correct master data through normal authorized forms.
-7. Preview Remote Export again.
-8. Execute Pull Export.
-9. Review Dealer Sync Log.
-10. Verify successful automatic hourly synchronization.
+4. Retrieve Remote Export if the complete permitted source payload is needed.
+5. Review master data gaps.
+6. Confirm Make codes and dealer authorization.
+7. Correct master data through normal authorized forms.
+8. Preview Remote Export again.
+9. Execute Pull Export.
+10. Review Dealer Sync Log.
+11. Verify successful automatic hourly synchronization.
+
+### Retrieve Remote Export
+
+Open a saved Dealer Connection and use **Connection > Retrieve Remote Export**. The button uses the same authorization as Preview Remote Export: an authenticated user, a saved record, and read plus write permission. Callers cannot supply a URL, path, credentials, or payload. The method reloads the saved connection and calls `connection_payload()`.
+
+The Desk form invokes the whitelisted document method `DealerConnection.get_remote_export` through `frm.call`. Frappe runs that controller method through `run_doc_method`. The method then reloads the saved Dealer Connection and ignores caller-supplied destination fields. This app does not add a separate module-level `/api/method/autods_principal...` path for retrieval.
+
+Retrieval authenticates, then performs a fresh `GET` of:
+
+```text
+https://dealer.example/api/method/autods.principal_management.principal_export.get_export
+```
+
+The response returns the complete permitted source payload. It does not call `map_delivery()` or `map_claim()`, and it does not normalize business values such as posting dates or odometer strings. Prohibited sensitive fields are rejected. They are not silently removed from business rows.
+
+A successful response includes `status`, `retrieved_at`, `dealer`, `remote_url`, `site_identifier`, `dealer_code`, `payload`, `delivery_count`, `claim_count`, `payload_hash`, `hash_algorithm`, `hash_note`, `guarantee`, `findings`, and `recommendations`. `payload_hash` is the SHA-256 of a normalized in-memory copy. The returned payload keeps its original key and row order. Matching hashes mean the retrieved export is stable. They do not mean importer idempotency.
+
+Retrieve Remote Export does not call Connect, Pull Export, `apply_rows()`, `apply_export()`, `mark_successful_sync()`, or `write_sync_log()`. It does not insert, save, submit, cancel, delete, or cache the payload.
+
+Optional diagnostics use the same authorization and call:
+
+```text
+https://dealer.example/api/method/autods.principal_management.principal_export.get_export_diagnostics
+```
+
+That AutoDS method is limited to System Manager. Diagnostics counts come from the remote payload. A diagnostics failure does not block Retrieve Remote Export.
 
 Hourly jobs then continue without a person:
 

@@ -54,6 +54,7 @@ class TestPrincipalModule(unittest.TestCase):
 		writeback = (ROOT / "dealer_mgt" / "writeback.py").read_text(encoding="utf-8")
 		self.assertIn("def connect(", connection)
 		self.assertIn("def preview_remote_export(", connection)
+		self.assertIn("def get_remote_export(", connection)
 		self.assertIn("def pull_export(", connection)
 		self.assertIn("def push_decision(", writeback)
 		self.assertIn("def push_target(", writeback)

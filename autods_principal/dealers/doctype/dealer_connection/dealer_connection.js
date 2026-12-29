@@ -7,7 +7,7 @@ frappe.ui.form.on("Dealer Connection", {
 			frm.call("connect").then(() => frm.reload_doc());
 		});
 		frm.add_custom_button(__("Pull Export"), () => {
-			frm.call("pull_export").then(() => frm.reload_doc());
+			pull_export(frm);
 		});
 		if (!can_diagnose_remote_settings(frm)) {
 			return;
@@ -35,6 +35,127 @@ function can_diagnose_remote_settings(frm) {
 		return false;
 	}
 	return Boolean(frm.perm && frm.perm[0] && frm.perm[0].write);
+}
+
+function pull_export(frm) {
+	if (frm._pulling_export) {
+		return;
+	}
+	frm._pulling_export = true;
+	frm.call({
+		method: "pull_export",
+		doc: frm.doc,
+		freeze: true,
+		freeze_message: __("Pulling export..."),
+	})
+		.then((response) => {
+			show_pull_export_result(response && response.message);
+			frm.reload_doc();
+		})
+		.catch((error) => {
+			const message =
+				(error && (error.message || error._server_messages)) ||
+				__("The export could not be pulled.");
+			frappe.msgprint({
+				title: __("Pull Export"),
+				message: frappe.utils.escape_html(String(message)),
+				indicator: "red",
+			});
+		})
+		.always(() => {
+			frm._pulling_export = false;
+		});
+}
+
+function pull_outcome_indicator(outcome) {
+	if (outcome === "Success" || outcome === "No Changes") {
+		return "green";
+	}
+	if (outcome === "Partial Success") {
+		return "orange";
+	}
+	return "red";
+}
+
+function pull_count(result, fieldname) {
+	if (!result || result.stats_available === 0 || result[fieldname] == null) {
+		return frappe.utils.escape_html(__("Unknown"));
+	}
+	return frappe.utils.escape_html(String(result[fieldname]));
+}
+
+function show_pull_export_result(result) {
+	const escape = (value) => frappe.utils.escape_html(value == null ? "" : String(value));
+	const payload = result || {};
+	const outcome = payload.outcome || "";
+	const rejected = (payload.results || []).filter((row) => row && row.operation === "rejected");
+	const created = Number(payload.created || 0);
+	const skipped = Number(payload.skipped || 0);
+	let note = "";
+	if (outcome === "Partial Success" && created === 0 && skipped) {
+		note = __("No additional Principal documents were created.");
+	} else if (rejected.length === 1) {
+		note = rejected[0].message || "";
+	} else if (rejected.length > 1) {
+		note = __("{0} source rows were rejected.", [String(rejected.length)]);
+	}
+	const log_link = payload.sync_log
+		? `<p><a href="/app/dealer-sync-log/${encodeURIComponent(payload.sync_log)}">${escape(
+				payload.sync_log
+		  )}</a></p>`
+		: "";
+	const rows = (payload.results || [])
+		.map(
+			(row) =>
+				`<tr><td>${escape(row.row_number)}</td><td>${escape(
+					row.source_reference
+				)}</td><td>${escape(row.operation)}</td><td>${escape(
+					row.reason_code
+				)}</td><td>${escape(row.target_document || row.previous_target_document)}</td><td>${escape(
+					row.message
+				)}</td></tr>`
+		)
+		.join("");
+	const dialog = new frappe.ui.Dialog({
+		title: __("Pull Export"),
+		size: "large",
+		fields: [
+			{
+				fieldtype: "HTML",
+				fieldname: "pull_result",
+				options: `
+					<p><strong>${__("Business outcome")}:</strong> ${escape(outcome)}</p>
+					<p><strong>${__("Technical status")}:</strong> ${escape(payload.technical_status)}</p>
+					<p>${escape(payload.message || "")}</p>
+					<p>${__("Created")}: ${pull_count(payload, "created")}
+						· ${__("Updated")}: ${pull_count(payload, "updated")}
+						· ${__("Skipped")}: ${pull_count(payload, "skipped")}
+						· ${__("Rejected")}: ${pull_count(payload, "rejected")}</p>
+					<p>${escape(note)}</p>
+					<p><strong>${__("Synchronization log")}:</strong></p>
+					${log_link || `<p>${escape(__("None"))}</p>`}
+					<table class="table table-bordered table-condensed">
+						<thead><tr>
+							<th>${escape(__("Row"))}</th>
+							<th>${escape(__("Source"))}</th>
+							<th>${escape(__("Operation"))}</th>
+							<th>${escape(__("Reason"))}</th>
+							<th>${escape(__("Principal document"))}</th>
+							<th>${escape(__("Message"))}</th>
+						</tr></thead>
+						<tbody>${rows || `<tr><td colspan="6">${escape(__("None"))}</td></tr>`}</tbody>
+					</table>
+				`,
+			},
+		],
+	});
+	dialog.show();
+	if (outcome) {
+		frappe.show_alert({
+			message: __("Synchronization completed with {0}.", [outcome.toLowerCase()]),
+			indicator: pull_outcome_indicator(outcome),
+		});
+	}
 }
 
 function diagnose_remote_settings(frm) {

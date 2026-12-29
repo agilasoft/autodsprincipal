@@ -521,13 +521,13 @@ class TestDealerConnectionDiagnosticMethod(unittest.TestCase):
 
 	def test_existing_pull_export_behavior_remains_unchanged(self):
 		self.module.fetch_export = Mock(return_value={"site_identifier": SITE, "deliveries": [], "claims": []})
-		self.module.apply_rows = Mock(return_value={"accepted": 0, "rejected": 0, "row_count": 0})
-		self.module.mark_successful_sync = Mock()
+		self.module.run_logged_import = Mock(
+			return_value={"accepted": 0, "rejected": 0, "row_count": 0, "outcome": "No Changes"}
+		)
 		result = self.doc.pull_export()
 		self.assertEqual(result["accepted"], 0)
-		self.assertEqual(LOGS[0]["direction"], "Pull")
 		self.module.fetch_export.assert_called_once()
-		self.module.mark_successful_sync.assert_called_once_with("D1")
+		self.module.run_logged_import.assert_called_once()
 		self.assertFalse(self.doc._saved)
 
 	def test_js_does_not_auto_run_connect_or_pull_after_diagnostic(self):

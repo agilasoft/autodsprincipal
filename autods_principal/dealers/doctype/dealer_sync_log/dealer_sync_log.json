@@ -11,7 +11,28 @@
   "document_type",
   "local_name",
   "outcome",
-  "message"
+  "business_outcome",
+  "technical_status",
+  "trigger_type",
+  "execution_id",
+  "dealer_connection",
+  "site_identifier",
+  "started_at",
+  "completed_at",
+  "duration",
+  "structured_result",
+  "stats_available",
+  "total_rows",
+  "created_count",
+  "updated_count",
+  "skipped_count",
+  "cancelled_count",
+  "rejected_count",
+  "conflict_count",
+  "unprocessed_count",
+  "warning_count",
+  "message",
+  "results"
  ],
  "fields": [
   {
@@ -39,7 +60,6 @@
   {
    "fieldname": "document_type",
    "fieldtype": "Data",
-   "in_list_view": 1,
    "label": "Document Type"
   },
   {
@@ -50,18 +70,137 @@
   {
    "fieldname": "outcome",
    "fieldtype": "Select",
-   "in_list_view": 1,
    "label": "Outcome",
    "options": "Success\nFailed"
+  },
+  {
+   "fieldname": "business_outcome",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Business Outcome",
+   "options": "\nSuccess\nNo Changes\nPartial Success\nFailed"
+  },
+  {
+   "fieldname": "technical_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Technical Status",
+   "options": "\nComplete\nFailed"
+  },
+  {
+   "fieldname": "trigger_type",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Trigger Type",
+   "options": "\nManual Pull\nScheduled Pull\nFile Import\nInbound Export"
+  },
+  {
+   "fieldname": "execution_id",
+   "fieldtype": "Data",
+   "label": "Execution ID"
+  },
+  {
+   "fieldname": "dealer_connection",
+   "fieldtype": "Link",
+   "label": "Dealer Connection",
+   "options": "Dealer Connection"
+  },
+  {
+   "fieldname": "site_identifier",
+   "fieldtype": "Data",
+   "label": "Site Identifier"
+  },
+  {
+   "fieldname": "started_at",
+   "fieldtype": "Datetime",
+   "label": "Started At"
+  },
+  {
+   "fieldname": "completed_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Completed At"
+  },
+  {
+   "fieldname": "duration",
+   "fieldtype": "Float",
+   "label": "Duration"
+  },
+  {
+   "default": "0",
+   "fieldname": "structured_result",
+   "fieldtype": "Check",
+   "label": "Structured Result"
+  },
+  {
+   "default": "0",
+   "fieldname": "stats_available",
+   "fieldtype": "Check",
+   "label": "Stats Available"
+  },
+  {
+   "fieldname": "total_rows",
+   "fieldtype": "Int",
+   "label": "Total Source Rows"
+  },
+  {
+   "fieldname": "created_count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Created Count"
+  },
+  {
+   "fieldname": "updated_count",
+   "fieldtype": "Int",
+   "label": "Updated Count"
+  },
+  {
+   "fieldname": "skipped_count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Skipped Count"
+  },
+  {
+   "fieldname": "cancelled_count",
+   "fieldtype": "Int",
+   "label": "Cancelled Count"
+  },
+  {
+   "fieldname": "rejected_count",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Rejected Count"
+  },
+  {
+   "fieldname": "conflict_count",
+   "fieldtype": "Int",
+   "label": "Conflict Count"
+  },
+  {
+   "fieldname": "unprocessed_count",
+   "fieldtype": "Int",
+   "label": "Unprocessed Count"
+  },
+  {
+   "fieldname": "warning_count",
+   "fieldtype": "Int",
+   "label": "Warning Count"
   },
   {
    "fieldname": "message",
    "fieldtype": "Small Text",
    "label": "Message"
+  },
+  {
+   "fieldname": "results",
+   "fieldtype": "Table",
+   "label": "Results",
+   "options": "Dealer Sync Result"
   }
  ],
  "links": [],
- "modified": "2026-12-23 00:00:00",
+ "modified": "2026-12-29 00:00:00",
  "modified_by": "Administrator",
  "module": "Dealers",
  "name": "Dealer Sync Log",

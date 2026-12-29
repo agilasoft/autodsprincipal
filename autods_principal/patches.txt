@@ -11,4 +11,5 @@ autods_principal.patches.finalize_network_dealer_connectivity
 autods_principal.patches.move_setup_to_oem_setup
 autods_principal.patches.move_warranty_to_support
 autods_principal.patches.rename_desk_icon_to_dealers
+autods_principal.patches.mark_legacy_sync_log_stats
 

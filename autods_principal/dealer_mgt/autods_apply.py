@@ -9,6 +9,8 @@ import frappe
 from frappe import _
 
 from autods_principal.autods_contract import (
+	CLAIM_DOCTYPE,
+	DELIVERY_DOCTYPE,
 	inspect_export_payload,
 	map_claim,
 	map_delivery,
@@ -16,11 +18,28 @@ from autods_principal.autods_contract import (
 )
 from autods_principal.dealer_mgt.lookup import (
 	appointment_covers_date,
+	appointment_exists,
 	captured_delivery,
 	dealer_row,
 	delivery_duplicate,
 	existing_autods_claim,
 	existing_autods_delivery,
+)
+from autods_principal.dealer_mgt.sync_result import (
+	MISSING_DELIVERY_MESSAGE,
+	REASON_ALREADY_IMPORTED,
+	REASON_ALREADY_REPORTED,
+	REASON_APPOINTMENT_DATE_NOT_COVERED,
+	REASON_CREATED,
+	REASON_MISSING_DELIVERY_DEPENDENCY,
+	REASON_MISSING_DEALER_APPOINTMENT,
+	REASON_SOURCE_CANCELLED,
+	REASON_UNEXPECTED_IMPORT_ERROR,
+	REASON_UNKNOWN_SOURCE_CANCELLATION,
+	ImportInterrupted,
+	build_import_result,
+	reason_code_for,
+	row_result,
 )
 from autods_principal.rules import (
 	PrincipalError,
@@ -41,27 +60,56 @@ def apply_export(export):
 	if not export.payload_file:
 		frappe.throw(_("Attach an AutoDS export file."))
 	_check_apply_role()
+	from autods_principal.dealer_mgt.sync_log import persist_import_execution
+
 	try:
 		result = apply_rows(
 			export.dealer,
 			_read_payload(export.payload_file),
 			allow_empty=False,
 			idempotent=False,
+			trigger_type="File Import",
 		)
 	except PrincipalError as exc:
 		frappe.throw(_(str(exc)))
+	except ImportInterrupted as exc:
+		frappe.throw(_(str(exc)))
 	export.exceptions = []
 	for item in result["exceptions"]:
-		export.append("exceptions", item)
+		export.append(
+			"exceptions",
+			{
+				"row_number": item.get("row_number"),
+				"reason": item.get("reason"),
+				"raw_line": item.get("raw_line"),
+			},
+		)
 	export.row_count = result["row_count"]
 	export.accepted_count = result["accepted"]
 	export.rejected_count = result["rejected"]
 	export.site_identifier = result["site_identifier"]
 	export.save()
+	persist_import_execution(
+		result,
+		direction="In",
+		dealer=export.dealer,
+		document_type="AutoDS Export",
+		local_name=export.name,
+		connection="",
+		trigger_type="File Import",
+	)
 	return result
 
 
-def apply_rows(dealer_name, payload, *, allow_empty=False, idempotent=True):
+def apply_rows(
+	dealer_name,
+	payload,
+	*,
+	allow_empty=False,
+	idempotent=True,
+	execution_id="",
+	trigger_type="",
+):
 	dealer = dealer_row(dealer_name)
 	if not dealer:
 		raise PrincipalError("Dealer was not found.")
@@ -71,33 +119,89 @@ def apply_rows(dealer_name, payload, *, allow_empty=False, idempotent=True):
 		dealer_site=dealer.site_identifier,
 		allow_empty=allow_empty,
 	)
-	exceptions = []
-	accepted = 0
+	results = []
 	rows = [("delivery", row) for row in inspected["deliveries"]] + [
 		("claim", row) for row in inspected["claims"]
 	]
 	for index, (kind, row) in enumerate(rows, start=1):
+		source_doctype = DELIVERY_DOCTYPE if kind == "delivery" else CLAIM_DOCTYPE
+		source_reference = clean(row.get("name"))
 		try:
 			if kind == "delivery":
-				_accept_delivery(dealer_name, dealer, row, idempotent=idempotent)
+				outcome = _accept_delivery(dealer_name, dealer, row, idempotent=idempotent)
 			else:
-				_accept_claim(dealer_name, dealer, row, idempotent=idempotent)
-			accepted += 1
+				outcome = _accept_claim(dealer_name, dealer, row, idempotent=idempotent)
+			outcome["row_number"] = index
+			outcome["source_doctype"] = source_doctype
+			outcome["source_reference"] = source_reference
+			if row.get("docstatus") not in (None, ""):
+				try:
+					outcome["source_docstatus"] = int(row.get("docstatus"))
+				except (TypeError, ValueError):
+					outcome["source_docstatus"] = None
+			results.append(outcome)
 		except PrincipalError as exc:
-			exceptions.append(
-				{
-					"row_number": index,
-					"reason": str(exc),
-					"raw_line": clean(row.get("name")),
-				}
+			message = str(exc)
+			reason = reason_code_for(exc, default=REASON_UNEXPECTED_IMPORT_ERROR)
+			if reason == REASON_MISSING_DEALER_APPOINTMENT and kind == "delivery":
+				mapped_make = clean(row.get("make"))
+				if appointment_exists(dealer_name, mapped_make):
+					reason = REASON_APPOINTMENT_DATE_NOT_COVERED
+			if "accepted retail delivery" in message or message == MISSING_DELIVERY_MESSAGE:
+				message = MISSING_DELIVERY_MESSAGE
+				reason = REASON_MISSING_DELIVERY_DEPENDENCY
+			results.append(
+				row_result(
+					row_number=index,
+					source_doctype=source_doctype,
+					source_reference=source_reference,
+					operation="rejected",
+					reason_code=reason,
+					message=message,
+					severity="Error",
+				)
 			)
-	return {
-		"accepted": accepted,
-		"rejected": len(exceptions),
-		"row_count": len(rows),
-		"site_identifier": dealer.site_identifier,
-		"exceptions": exceptions,
-	}
+		except Exception as exc:
+			results.append(
+				row_result(
+					row_number=index,
+					source_doctype=source_doctype,
+					source_reference=source_reference,
+					operation="unprocessed",
+					reason_code=REASON_UNEXPECTED_IMPORT_ERROR,
+					message="The import stopped before this row was processed.",
+					severity="Error",
+				)
+			)
+			for later_index, (later_kind, later_row) in enumerate(rows[index:], start=index + 1):
+				results.append(
+					row_result(
+						row_number=later_index,
+						source_doctype=DELIVERY_DOCTYPE if later_kind == "delivery" else CLAIM_DOCTYPE,
+						source_reference=clean(later_row.get("name")),
+						operation="unprocessed",
+						reason_code=REASON_UNEXPECTED_IMPORT_ERROR,
+						message="The import stopped before this row was processed.",
+						severity="Error",
+					)
+				)
+			partial = build_import_result(
+				results=results,
+				site_identifier=dealer.site_identifier,
+				execution_id=execution_id,
+				technical_status="Failed",
+				trigger_type=trigger_type,
+				dealer=dealer_name,
+			)
+			raise ImportInterrupted(str(exc), partial) from exc
+	return build_import_result(
+		results=results,
+		site_identifier=dealer.site_identifier,
+		execution_id=execution_id,
+		technical_status="Complete",
+		trigger_type=trigger_type,
+		dealer=dealer_name,
+	)
 
 
 def _accept_delivery(dealer_name, dealer, row, *, idempotent):
@@ -105,20 +209,38 @@ def _accept_delivery(dealer_name, dealer, row, *, idempotent):
 	existing = existing_autods_delivery(dealer_name, mapped["dealer_document_reference"])
 	if mapped["cancelled"]:
 		if not existing:
-			raise PrincipalError("Cancelled AutoDS delivery has no principal report.")
-		_cancel_or_drop("Retail Delivery Report", existing)
-		return
+			raise PrincipalError(
+				"Cancelled AutoDS delivery has no principal report.",
+				reason_code=REASON_UNKNOWN_SOURCE_CANCELLATION,
+			)
+		cancelled = _cancel_or_drop("Retail Delivery Report", existing)
+		cancelled["source_doctype"] = DELIVERY_DOCTYPE
+		cancelled["source_reference"] = mapped["dealer_document_reference"]
+		return cancelled
 	if existing:
 		if idempotent:
-			return
-		raise PrincipalError("This AutoDS delivery is already reported.")
+			return row_result(
+				row_number=0,
+				source_doctype=DELIVERY_DOCTYPE,
+				source_reference=mapped["dealer_document_reference"],
+				target_doctype="Retail Delivery Report",
+				target_document=existing,
+				operation="skipped",
+				reason_code=REASON_ALREADY_IMPORTED,
+				message="Retail delivery report already imported.",
+			)
+		raise PrincipalError(
+			"This AutoDS delivery is already reported.",
+			reason_code=REASON_ALREADY_REPORTED,
+		)
+	appointed = appointment_covers_date(dealer_name, mapped["make"], mapped["delivery_date"])
 	evaluate_delivery(
 		dealer=dealer_name,
 		dealer_found=True,
 		dealer_status=dealer.status,
 		make=mapped["make"],
 		make_found=bool(mapped["make"]) and bool(frappe.db.exists("Make", mapped["make"])),
-		appointed=appointment_covers_date(dealer_name, mapped["make"], mapped["delivery_date"]),
+		appointed=appointed,
 		chassis=mapped["chassis"],
 		delivery_date=mapped["delivery_date"],
 		source="AutoDS",
@@ -127,7 +249,7 @@ def _accept_delivery(dealer_name, dealer, row, *, idempotent):
 		docstatus=0,
 		submitting=False,
 	)
-	frappe.get_doc(
+	doc = frappe.get_doc(
 		{
 			"doctype": "Retail Delivery Report",
 			"naming_series": "RDR-.YYYY.-",
@@ -138,7 +260,18 @@ def _accept_delivery(dealer_name, dealer, row, *, idempotent):
 			"source": "AutoDS",
 			"dealer_document_reference": mapped["dealer_document_reference"],
 		}
-	).insert()
+	)
+	doc.insert()
+	return row_result(
+		row_number=0,
+		source_doctype=DELIVERY_DOCTYPE,
+		source_reference=mapped["dealer_document_reference"],
+		target_doctype="Retail Delivery Report",
+		target_document=doc.name,
+		operation="created",
+		reason_code=REASON_CREATED,
+		message="Retail delivery report created.",
+	)
 
 
 def _accept_claim(dealer_name, dealer, row, *, idempotent):
@@ -146,13 +279,30 @@ def _accept_claim(dealer_name, dealer, row, *, idempotent):
 	existing = existing_autods_claim(dealer_name, mapped["dealer_document_reference"])
 	if mapped["cancelled"]:
 		if not existing:
-			raise PrincipalError("Cancelled AutoDS claim has no principal claim.")
-		_cancel_or_drop("Network Warranty Claim", existing)
-		return
+			raise PrincipalError(
+				"Cancelled AutoDS claim has no principal claim.",
+				reason_code=REASON_UNKNOWN_SOURCE_CANCELLATION,
+			)
+		cancelled = _cancel_or_drop("Network Warranty Claim", existing)
+		cancelled["source_doctype"] = CLAIM_DOCTYPE
+		cancelled["source_reference"] = mapped["dealer_document_reference"]
+		return cancelled
 	if existing:
 		if idempotent:
-			return
-		raise PrincipalError("This AutoDS claim is already reported.")
+			return row_result(
+				row_number=0,
+				source_doctype=CLAIM_DOCTYPE,
+				source_reference=mapped["dealer_document_reference"],
+				target_doctype="Network Warranty Claim",
+				target_document=existing,
+				operation="skipped",
+				reason_code=REASON_ALREADY_IMPORTED,
+				message="Network warranty claim already imported.",
+			)
+		raise PrincipalError(
+			"This AutoDS claim is already reported.",
+			reason_code=REASON_ALREADY_REPORTED,
+		)
 	try:
 		evaluate_claim(
 			dealer=dealer_name,
@@ -170,9 +320,12 @@ def _accept_claim(dealer_name, dealer, row, *, idempotent):
 		)
 	except PrincipalError as exc:
 		if "accepted retail delivery" in str(exc):
-			raise PrincipalError("On AutoDS claim has no accepted retail delivery.") from exc
+			raise PrincipalError(
+				MISSING_DELIVERY_MESSAGE,
+				reason_code=REASON_MISSING_DELIVERY_DEPENDENCY,
+			) from exc
 		raise
-	frappe.get_doc(
+	doc = frappe.get_doc(
 		{
 			"doctype": "Network Warranty Claim",
 			"naming_series": "NWC-.YYYY.-",
@@ -186,16 +339,60 @@ def _accept_claim(dealer_name, dealer, row, *, idempotent):
 			"source": "AutoDS",
 			"dealer_document_reference": mapped["dealer_document_reference"],
 		}
-	).insert()
+	)
+	doc.insert()
+	return row_result(
+		row_number=0,
+		source_doctype=CLAIM_DOCTYPE,
+		source_reference=mapped["dealer_document_reference"],
+		target_doctype="Network Warranty Claim",
+		target_document=doc.name,
+		operation="created",
+		reason_code=REASON_CREATED,
+		message="Network warranty claim created.",
+		dependency_reference=mapped["chassis"],
+	)
 
 
 def _cancel_or_drop(doctype, name):
 	doc = frappe.get_doc(doctype, name)
 	if doc.docstatus == 1:
 		doc.cancel()
-		return
+		return row_result(
+			row_number=0,
+			source_doctype="",
+			source_reference="",
+			target_doctype=doctype,
+			target_document=name,
+			operation="cancelled",
+			reason_code=REASON_SOURCE_CANCELLED,
+			message="Principal document cancelled from the source cancellation.",
+			previous_target_document=name,
+		)
 	if doc.docstatus == 0:
 		frappe.delete_doc(doctype, name)
+		return row_result(
+			row_number=0,
+			source_doctype="",
+			source_reference="",
+			target_doctype=doctype,
+			target_document="",
+			operation="cancelled",
+			reason_code=REASON_SOURCE_CANCELLED,
+			message="Draft principal document deleted from the source cancellation.",
+			previous_target_document=name,
+		)
+	return row_result(
+		row_number=0,
+		source_doctype="",
+		source_reference="",
+		target_doctype=doctype,
+		target_document=name,
+		operation="skipped",
+		reason_code=REASON_ALREADY_IMPORTED,
+		message="The principal document was already cancelled.",
+		previous_target_document=name,
+	)
 
 
 def _check_apply_role():

@@ -642,12 +642,12 @@ class TestPreviewRemoteExport(unittest.TestCase):
 
 		doc = _connection_doc(dealer_connection)
 		dealer_connection.fetch_export = Mock(return_value={"site_identifier": SITE, "deliveries": [], "claims": []})
-		dealer_connection.apply_rows = Mock(return_value={"accepted": 0, "rejected": 0, "row_count": 0})
-		dealer_connection.mark_successful_sync = Mock()
-		dealer_connection.write_sync_log = lambda **kwargs: LOGS.append(kwargs)
+		dealer_connection.run_logged_import = Mock(
+			return_value={"accepted": 0, "rejected": 0, "row_count": 0, "outcome": "No Changes"}
+		)
 		result = doc.pull_export()
 		self.assertEqual(result["accepted"], 0)
-		dealer_connection.apply_rows.assert_called_once()
+		dealer_connection.run_logged_import.assert_called_once()
 
 	def test_54_hourly_synchronization_behavior_remains_unchanged(self):
 		source = (ROOT / "dealer_mgt" / "sync.py").read_text(encoding="utf-8")

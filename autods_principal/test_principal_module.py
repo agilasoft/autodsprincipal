@@ -116,6 +116,7 @@ class TestPrincipalModule(unittest.TestCase):
 		links = {item.get("link_to") for item in sidebar["items"]}
 		self.assertIn("Dealer Connection", links)
 		self.assertIn("Dealer Sync Log", links)
+		self.assertIn("Dealer Sync Run", links)
 		self.assertIn("Network Dealer", links)
 		self.assertIn("captured-drafts", links)
 		self.assertNotIn("Claims Awaiting Decision", links)

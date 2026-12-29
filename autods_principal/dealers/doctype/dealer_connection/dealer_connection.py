@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Agilasoft Technologies Inc. and contributors
 # For license information, please see license.txt
 
+import time
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -17,10 +19,16 @@ from autods_principal.dealer_mgt.export_retrieve import (
 	retrieve_remote_export as build_retrieve_remote_export,
 	retrieve_remote_export_diagnostics as build_retrieve_remote_export_diagnostics,
 )
-from autods_principal.dealer_mgt.import_run import current_trigger, run_logged_import
+from autods_principal.dealer_mgt.import_run import current_trigger, remember_sync_result, run_logged_import
 from autods_principal.dealer_mgt.lookup import dealer_row, preview_local_snapshot
 from autods_principal.dealer_mgt.sync_log import persist_import_failure, write_sync_log
-from autods_principal.dealer_mgt.sync_result import ImportInterrupted, new_execution_id
+from autods_principal.dealer_mgt.sync_result import (
+	ImportInterrupted,
+	SyncExecutionError,
+	build_import_result,
+	new_execution_id,
+	reason_code_for,
+)
 from autods_principal.rules import (
 	PASSWORD_REPLACED,
 	PrincipalError,
@@ -253,6 +261,8 @@ class DealerConnection(Document):
 		secrets = (payload["api_key"], payload["api_secret"])
 		trigger = current_trigger("Manual Pull")
 		execution_id = new_execution_id()
+		started_at = _now()
+		started_mono = time.monotonic()
 		try:
 			if not self.enabled:
 				raise PrincipalError("The Dealer Connection is not enabled.")
@@ -261,6 +271,20 @@ class DealerConnection(Document):
 			export = fetch_export(payload)
 		except PrincipalError as exc:
 			message = redact_secrets(str(exc), secrets)
+			failed = build_import_result(
+				results=[],
+				execution_id=execution_id,
+				technical_status="Failed",
+				stats_available=False,
+				trigger_type=trigger,
+				dealer=self.dealer,
+				connection=self.name,
+				started_at=started_at,
+			)
+			failed["completed_at"] = _now()
+			failed["duration"] = round(time.monotonic() - started_mono, 3)
+			failed["reason_code"] = reason_code_for(exc)
+			failed["message"] = message
 			persist_import_failure(
 				direction="Pull",
 				dealer=self.dealer,
@@ -271,11 +295,14 @@ class DealerConnection(Document):
 				execution_id=execution_id,
 				trigger_type=trigger,
 				connection=self.name,
+				started_at=failed.get("started_at") or "",
+				completed_at=failed.get("completed_at") or "",
+				duration=failed.get("duration"),
+				result=failed,
+				reason_code=failed.get("reason_code") or "",
 			)
-			try:
-				frappe.db.commit()
-			except Exception:
-				pass
+			remember_sync_result(failed)
+			frappe.db.commit()
 			frappe.throw(_(message))
 		try:
 			return run_logged_import(
@@ -290,9 +317,22 @@ class DealerConnection(Document):
 				allow_empty=True,
 				idempotent=True,
 				commit_on_failure=True,
+				execution_id=execution_id,
+				started_at=started_at,
+				started_mono=started_mono,
 			)
-		except (PrincipalError, ImportInterrupted) as exc:
+		except (PrincipalError, ImportInterrupted, SyncExecutionError) as exc:
+			result = getattr(exc, "result", None)
+			if isinstance(result, dict) and result:
+				remember_sync_result(result)
 			frappe.throw(_(redact_secrets(str(exc), secrets)))
+
+
+def _now():
+	try:
+		return str(frappe.utils.now_datetime())
+	except Exception:
+		return ""
 
 
 def _require_authenticated():

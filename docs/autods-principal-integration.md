@@ -217,7 +217,7 @@ Dealer Sync Log records Connect, Pull, inbound receive, and write-back. API secr
 
 ## Synchronization reporting
 
-Each import execution gets one execution ID and one Dealer Sync Log summary. Row results are stored on Dealer Sync Result. Raw exports are not stored.
+Each import execution gets one execution ID and one Dealer Sync Log summary. Row results are stored on Dealer Sync Result. Hourly sync also writes one Dealer Sync Run aggregate. Raw exports are not stored.
 
 Terminal counters reconcile as:
 
@@ -235,9 +235,9 @@ Business outcomes are Success, No Changes, Partial Success, and Failed. Technica
 
 A missing On AutoDS delivery dependency still rejects the claim. Draft delivery still satisfies claim capture. The rejection message is: `No matching non-cancelled retail delivery exists for this dealer and chassis.`
 
-Historical logs without an execution ID keep unknown counters. Desk shows Unknown instead of treating default zeros as verified counts.
+Historical logs without an execution ID keep unknown counters. Desk shows Unknown instead of treating default zeros as verified counts. A newly recorded retrieval failure is a structured result with `stats_available = 0` and an execution-level `failure_reason_code`.
 
-Hourly sync inspects each dealer business outcome, continues after a dealer failure, and does not write a second authoritative failure log. Scheduled Job Log stays on framework values.
+Hourly sync inspects each dealer business outcome, continues after a dealer failure, commits each dealer as its own transaction boundary, and writes one Dealer Sync Run. It does not write a second authoritative failure log. Success plus No Changes is Success. Known operation totals stay distinguishable from unavailable statistics. Scheduled Job Log stays on framework values. Pull Export timing includes remote retrieval.
 
 Temporary HTTPS failures are retried up to three times. Login failures and validation errors are not retried.
 

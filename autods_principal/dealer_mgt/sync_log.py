@@ -11,6 +11,10 @@ from autods_principal.dealer_mgt.sync_result import (
 	legacy_outcome,
 	summary_message,
 )
+from autods_principal.rules import PrincipalError
+
+
+CHILD_RESULT_DOCTYPE = "Dealer Sync Result"
 
 
 def write_sync_log(
@@ -34,6 +38,8 @@ def write_sync_log(
 	counters=None,
 	results=None,
 	structured_result=0,
+	stats_available=None,
+	failure_reason_code="",
 ):
 	if not frappe.db.exists("DocType", "Dealer Sync Log"):
 		return None
@@ -49,6 +55,9 @@ def write_sync_log(
 		"message": text,
 	}
 	if _has_field("execution_id"):
+		known_stats = bool(stats_available) if stats_available is not None else bool(
+			structured_result and counters and counters.get("total_rows") is not None
+		)
 		payload.update(
 			{
 				"execution_id": execution_id or "",
@@ -63,7 +72,11 @@ def write_sync_log(
 				"structured_result": 1 if structured_result else 0,
 			}
 		)
-		if structured_result and counters:
+		if _has_field("stats_available"):
+			payload["stats_available"] = 1 if known_stats else 0
+		if _has_field("failure_reason_code"):
+			payload["failure_reason_code"] = failure_reason_code or ""
+		if known_stats and counters:
 			payload.update(
 				{
 					"total_rows": counters.get("total_rows"),
@@ -75,11 +88,15 @@ def write_sync_log(
 					"conflict_count": counters.get("conflicts"),
 					"unprocessed_count": counters.get("unprocessed"),
 					"warning_count": counters.get("warnings"),
-					"stats_available": 1 if counters.get("total_rows") is not None else 0,
 				}
 			)
 	doc = frappe.get_doc(payload)
-	if structured_result and results and _has_field("results"):
+	if structured_result and results:
+		if not _has_table_field("results", CHILD_RESULT_DOCTYPE):
+			raise PrincipalError(
+				"Dealer Sync Log is missing the Dealer Sync Result table field.",
+				reason_code="UNEXPECTED_IMPORT_ERROR",
+			)
 		for item in results:
 			doc.append(
 				"results",
@@ -99,6 +116,11 @@ def write_sync_log(
 				},
 			)
 	doc.insert(ignore_permissions=True)
+	if structured_result and results and len(getattr(doc, "results", []) or []) != len(results):
+		raise PrincipalError(
+			"Dealer Sync Result rows were not persisted.",
+			reason_code="UNEXPECTED_IMPORT_ERROR",
+		)
 	return doc.name
 
 
@@ -116,6 +138,7 @@ def persist_import_execution(
 	"""Persist one authoritative import summary. Does not commit."""
 	if result.get("sync_log"):
 		return result.get("sync_log")
+	stats_available = bool(result.get("stats_available"))
 	counters = {
 		"total_rows": result.get("total_rows"),
 		"created": result.get("created"),
@@ -147,9 +170,12 @@ def persist_import_execution(
 		duration=result.get("duration"),
 		counters=counters,
 		results=result.get("results") or [],
-		structured_result=1 if result.get("stats_available") else 0,
+		structured_result=1,
+		stats_available=stats_available,
+		failure_reason_code=result.get("reason_code") or result.get("failure_reason_code") or "",
 	)
 	result["sync_log"] = name or ""
+	result["structured_result"] = 1
 	if advances_last_successful_sync(business) and result.get("technical_status") != "Failed":
 		mark_successful_sync(dealer)
 	return name
@@ -171,6 +197,7 @@ def persist_import_failure(
 	completed_at="",
 	duration=None,
 	result=None,
+	reason_code="",
 ):
 	"""Persist a failed import after the business rollback boundary. Does not commit."""
 	payload = dict(result or {})
@@ -184,11 +211,16 @@ def persist_import_failure(
 	payload.setdefault("completed_at", completed_at)
 	payload.setdefault("duration", duration)
 	payload.setdefault("trigger_type", trigger_type)
+	payload["structured_result"] = 1
 	payload["message"] = message
+	if reason_code:
+		payload["reason_code"] = reason_code
+	elif not payload.get("reason_code"):
+		payload["reason_code"] = payload.get("failure_reason_code") or ""
 	if payload.get("stats_available") and payload.get("results"):
 		payload["outcome"] = "Failed"
 		payload["technical_status"] = "Failed"
-	return persist_import_execution(
+	name = persist_import_execution(
 		payload,
 		direction=direction,
 		dealer=dealer,
@@ -198,6 +230,71 @@ def persist_import_failure(
 		trigger_type=trigger_type,
 		secrets=secrets,
 	)
+	if result is not None:
+		result["sync_log"] = name or ""
+		result["execution_id"] = payload.get("execution_id") or result.get("execution_id") or ""
+		result["outcome"] = payload.get("outcome") or result.get("outcome")
+		result["technical_status"] = payload.get("technical_status") or result.get("technical_status")
+		result["stats_available"] = payload.get("stats_available")
+		result["reason_code"] = payload.get("reason_code") or ""
+		result["structured_result"] = 1
+	return name
+
+
+def persist_scheduler_run(summary, *, secrets=()):
+	"""Persist one application-owned scheduler aggregate. Does not commit."""
+	if not frappe.db.exists("DocType", "Dealer Sync Run"):
+		raise PrincipalError("Dealer Sync Run is not installed.")
+	if not _has_run_table_field("dealers", "Dealer Sync Run Dealer"):
+		raise PrincipalError("Dealer Sync Run is missing the dealer result table field.")
+	text = redact_secrets(summary.get("message") or _scheduler_message(summary), secrets)
+	payload = {
+		"doctype": "Dealer Sync Run",
+		"naming_series": "DSRUN-.YYYY.-",
+		"execution_id": summary.get("execution_id") or "",
+		"scheduled_method": summary.get("job") or "",
+		"started_at": summary.get("started_at") or None,
+		"completed_at": summary.get("completed_at") or None,
+		"duration": summary.get("duration"),
+		"technical_status": summary.get("technical_status") or "",
+		"business_outcome": summary.get("outcome") or "",
+		"eligible_dealers": summary.get("eligible_dealers") or 0,
+		"successful_dealers": summary.get("successful_dealers") or 0,
+		"no_change_dealers": summary.get("no_change_dealers") or 0,
+		"partial_dealers": summary.get("partial_dealers") or 0,
+		"failed_dealers": summary.get("failed_dealers") or 0,
+		"dealers_with_known_stats": summary.get("dealers_with_known_stats") or 0,
+		"dealers_with_unknown_stats": summary.get("dealers_with_unknown_stats") or 0,
+		"aggregate_stats_complete": 1 if summary.get("aggregate_stats_complete") else 0,
+		"known_total_rows": summary.get("known_total_rows"),
+		"known_created": summary.get("known_created"),
+		"known_updated": summary.get("known_updated"),
+		"known_skipped": summary.get("known_skipped"),
+		"known_cancelled": summary.get("known_cancelled"),
+		"known_rejected": summary.get("known_rejected"),
+		"known_conflicts": summary.get("known_conflicts"),
+		"known_unprocessed": summary.get("known_unprocessed"),
+		"known_warnings": summary.get("known_warnings"),
+		"message": text,
+	}
+	doc = frappe.get_doc(payload)
+	for item in summary.get("dealers") or []:
+		doc.append(
+			"dealers",
+			{
+				"dealer": item.get("dealer") or "",
+				"dealer_connection": item.get("connection") or "",
+				"execution_id": item.get("execution_id") or "",
+				"sync_log": item.get("sync_log") or "",
+				"business_outcome": item.get("outcome") or "",
+				"technical_status": item.get("technical_status") or "",
+				"stats_available": 1 if item.get("stats_available") else 0,
+				"failure_reason_code": item.get("reason_code") or item.get("failure_reason_code") or "",
+			},
+		)
+	doc.insert(ignore_permissions=True)
+	summary["sync_run"] = doc.name
+	return doc.name
 
 
 def mark_successful_sync(dealer):
@@ -221,6 +318,18 @@ def _has_field(fieldname):
 		return False
 
 
+def _has_table_field(fieldname, child_doctype):
+	meta = frappe.get_meta("Dealer Sync Log")
+	field = meta.get_field(fieldname) if meta else None
+	return bool(field and field.fieldtype == "Table" and field.options == child_doctype)
+
+
+def _has_run_table_field(fieldname, child_doctype):
+	meta = frappe.get_meta("Dealer Sync Run")
+	field = meta.get_field(fieldname) if meta else None
+	return bool(field and field.fieldtype == "Table" and field.options == child_doctype)
+
+
 def _operation_label(operation):
 	labels = {
 		"created": "Created",
@@ -230,5 +339,27 @@ def _operation_label(operation):
 		"rejected": "Rejected",
 		"conflict": "Conflict",
 		"unprocessed": "Unprocessed",
+		"Created": "Created",
+		"Updated": "Updated",
+		"Skipped": "Skipped",
+		"Cancelled": "Cancelled",
+		"Rejected": "Rejected",
+		"Conflict": "Conflict",
+		"Unprocessed": "Unprocessed",
 	}
 	return labels.get(operation, operation or "")
+
+
+def _scheduler_message(summary):
+	return (
+		"Scheduled synchronization processed {eligible_dealers} dealers: "
+		"success {successful_dealers}, no changes {no_change_dealers}, "
+		"partial {partial_dealers}, failed {failed_dealers}. Outcome: {outcome}."
+	).format(
+		eligible_dealers=summary.get("eligible_dealers") or 0,
+		successful_dealers=summary.get("successful_dealers") or 0,
+		no_change_dealers=summary.get("no_change_dealers") or 0,
+		partial_dealers=summary.get("partial_dealers") or 0,
+		failed_dealers=summary.get("failed_dealers") or 0,
+		outcome=summary.get("outcome") or "",
+	)

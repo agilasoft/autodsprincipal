@@ -1,0 +1,244 @@
+{
+ "actions": [],
+ "autoname": "naming_series:",
+ "creation": "2026-12-29 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "execution_id",
+  "scheduled_method",
+  "started_at",
+  "completed_at",
+  "duration",
+  "technical_status",
+  "business_outcome",
+  "eligible_dealers",
+  "successful_dealers",
+  "no_change_dealers",
+  "partial_dealers",
+  "failed_dealers",
+  "dealers_with_known_stats",
+  "dealers_with_unknown_stats",
+  "aggregate_stats_complete",
+  "known_total_rows",
+  "known_created",
+  "known_updated",
+  "known_skipped",
+  "known_cancelled",
+  "known_rejected",
+  "known_conflicts",
+  "known_unprocessed",
+  "known_warnings",
+  "message",
+  "dealers"
+ ],
+ "fields": [
+  {
+   "default": "DSRUN-.YYYY.-",
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Series",
+   "options": "DSRUN-.YYYY.-",
+   "reqd": 1
+  },
+  {
+   "fieldname": "execution_id",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Execution ID"
+  },
+  {
+   "fieldname": "scheduled_method",
+   "fieldtype": "Data",
+   "label": "Scheduled Method"
+  },
+  {
+   "fieldname": "started_at",
+   "fieldtype": "Datetime",
+   "label": "Started At"
+  },
+  {
+   "fieldname": "completed_at",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Completed At"
+  },
+  {
+   "fieldname": "duration",
+   "fieldtype": "Float",
+   "label": "Duration"
+  },
+  {
+   "fieldname": "technical_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Technical Status",
+   "options": "\nComplete\nFailed"
+  },
+  {
+   "fieldname": "business_outcome",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Business Outcome",
+   "options": "\nSuccess\nNo Changes\nPartial Success\nFailed"
+  },
+  {
+   "fieldname": "eligible_dealers",
+   "fieldtype": "Int",
+   "label": "Eligible Dealers"
+  },
+  {
+   "fieldname": "successful_dealers",
+   "fieldtype": "Int",
+   "label": "Successful Dealers"
+  },
+  {
+   "fieldname": "no_change_dealers",
+   "fieldtype": "Int",
+   "label": "No Change Dealers"
+  },
+  {
+   "fieldname": "partial_dealers",
+   "fieldtype": "Int",
+   "label": "Partial Success Dealers"
+  },
+  {
+   "fieldname": "failed_dealers",
+   "fieldtype": "Int",
+   "label": "Failed Dealers"
+  },
+  {
+   "fieldname": "dealers_with_known_stats",
+   "fieldtype": "Int",
+   "label": "Dealers With Known Stats"
+  },
+  {
+   "fieldname": "dealers_with_unknown_stats",
+   "fieldtype": "Int",
+   "label": "Dealers With Unknown Stats"
+  },
+  {
+   "default": "0",
+   "fieldname": "aggregate_stats_complete",
+   "fieldtype": "Check",
+   "label": "Aggregate Stats Complete"
+  },
+  {
+   "fieldname": "known_total_rows",
+   "fieldtype": "Int",
+   "label": "Known Total Rows"
+  },
+  {
+   "fieldname": "known_created",
+   "fieldtype": "Int",
+   "label": "Known Created"
+  },
+  {
+   "fieldname": "known_updated",
+   "fieldtype": "Int",
+   "label": "Known Updated"
+  },
+  {
+   "fieldname": "known_skipped",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Known Skipped"
+  },
+  {
+   "fieldname": "known_cancelled",
+   "fieldtype": "Int",
+   "label": "Known Cancelled"
+  },
+  {
+   "fieldname": "known_rejected",
+   "fieldtype": "Int",
+   "label": "Known Rejected"
+  },
+  {
+   "fieldname": "known_conflicts",
+   "fieldtype": "Int",
+   "label": "Known Conflicts"
+  },
+  {
+   "fieldname": "known_unprocessed",
+   "fieldtype": "Int",
+   "label": "Known Unprocessed"
+  },
+  {
+   "fieldname": "known_warnings",
+   "fieldtype": "Int",
+   "label": "Known Warnings"
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message"
+  },
+  {
+   "fieldname": "dealers",
+   "fieldtype": "Table",
+   "label": "Dealers",
+   "options": "Dealer Sync Run Dealer"
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-29 00:00:00",
+ "modified_by": "Administrator",
+ "module": "Dealers",
+ "name": "Dealer Sync Run",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Principal Administrator",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Principal Network Manager",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Principal Warranty",
+   "share": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Principal Auditor",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}
